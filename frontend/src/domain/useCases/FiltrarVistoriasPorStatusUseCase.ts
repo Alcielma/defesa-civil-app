@@ -1,4 +1,4 @@
-import { Vistoria, StatusVistoria } from '../entities';
+import { Vistoria, StatusVistoria } from '@/domain/entities';
 
 export type FiltroStatus = 'TODOS' | StatusVistoria;
 

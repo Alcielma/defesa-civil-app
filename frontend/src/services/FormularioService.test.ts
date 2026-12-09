@@ -1,5 +1,5 @@
-import { FORMULARIO_INICIAL_VAZIO, FormularioVistoria, StatusVistoria } from '../domain/entities';
-import { primeiraEtapaComErro } from '../domain/useCases';
+import { FORMULARIO_INICIAL_VAZIO, FormularioVistoria, StatusVistoria } from '@/domain/entities';
+import { primeiraEtapaComErro } from '@/domain/useCases';
 import {
   mapearErrosBackend,
   mapearFormularioParaBackend,
@@ -53,11 +53,13 @@ describe('mapearFormularioParaBackend', () => {
       piso_especificacao: null,
       situacao_piso: ['Abatimento'],
       estrutura: [],
+      estrutura_especificacao: null,
       vedacao: [],
       vedacao_especificacao: null,
       situacao_parede: [],
       revestimento_externo: [],
       revestimento_externo_especificacao: null,
+      percentual_revestimento_externo: null,
       percentual_revestimento_interno: null,
       revestimento_interno: [],
       revestimento_interno_especificacao: null,

@@ -1,5 +1,5 @@
-import { DadosGrauRisco, OPCOES_GRAU_RISCO } from '../../../domain/entities';
-import { CheckboxGroup, CheckboxOption } from '../../../components';
+import { DadosGrauRisco, OPCOES_GRAU_RISCO } from '@/domain/entities';
+import { CheckboxGroup, CheckboxOption } from '@/components';
 import './Etapa11.css';
 
 export interface EtapaGrauRiscoProps {

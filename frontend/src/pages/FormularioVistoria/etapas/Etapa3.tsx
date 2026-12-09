@@ -3,15 +3,15 @@ import {
   OPCAO_PISO_OUTRO,
   OPCOES_PISO,
   OPCOES_SITUACAO_PISO,
-} from '../../../domain/entities';
+} from '@/domain/entities';
 import {
   CheckboxGroup,
   CheckboxOption,
   ImageUpload,
   Input,
-} from '../../../components';
+} from '@/components';
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa3.css';
+import './Etapas.css';
 
 export interface EtapaPadraoConstrutivoProps {
   dados: DadosPadraoConstrutivo;

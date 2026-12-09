@@ -1,4 +1,4 @@
-import { Vistoria } from '../entities';
+import { Vistoria } from '@/domain/entities';
 
 export const buscarVistorias = (vistorias: Vistoria[], termo: string): Vistoria[] => {
   if (!termo.trim()) return [...vistorias];

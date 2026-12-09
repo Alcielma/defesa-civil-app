@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { ETAPAS_FORMULARIO } from '../../domain/entities';
+import { ETAPAS_FORMULARIO } from '@/domain/entities';
 import './StepIndicator.css';
 
 const CheckIcon = () => (

@@ -2,9 +2,15 @@ import type { SQLiteDBConnection } from '@capacitor-community/sqlite';
 import { Migration, migration001Initial } from './001_initial';
 import { migration002AuthOffline } from './002_auth_offline';
 import { migration003SyncQueueStatus } from './003_sync_queue_status';
+import { migration004FormulariosCache } from './004_formularios_cache';
 
 export type { Migration };
-export { migration001Initial, migration002AuthOffline, migration003SyncQueueStatus };
+export {
+  migration001Initial,
+  migration002AuthOffline,
+  migration003SyncQueueStatus,
+  migration004FormulariosCache,
+};
 
 /**
  * Lista de migrações em ordem crescente de versão.
@@ -15,6 +21,7 @@ export const MIGRATIONS: Migration[] = [
   migration001Initial,
   migration002AuthOffline,
   migration003SyncQueueStatus,
+  migration004FormulariosCache,
 ];
 
 const SCHEMA_VERSION_KEY = 'schema_version';

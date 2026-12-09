@@ -18,3 +18,12 @@ export const env = {
   OFFLINE_TOKEN_KEY: 'defesa_civil_token',
   OFFLINE_USER_KEY: 'defesa_civil_usuario',
 };
+
+const isDevEnv = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+
+export const getDevHeaders = (): Record<string, string> => {
+  if (isDevEnv || /ngrok/i.test(env.API_URL) || readEnv('VITE_NGROK_SKIP_WARNING') === 'true') {
+    return { 'ngrok-skip-browser-warning': 'true' };
+  }
+  return {};
+};

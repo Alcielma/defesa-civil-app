@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { IonContent, IonPage, useIonRouter, useIonToast } from '@ionic/react';
+import { ComponentType, ReactNode, useRef } from 'react';
+import { IonContent, IonPage } from '@ionic/react';
 import { useParams } from 'react-router-dom';
-import { Button, Loading, StepIndicator } from '../../components';
-import {
-  ETAPAS_FORMULARIO,
-  FormularioVistoria as FormularioVistoriaEntity,
-  FORMULARIO_INICIAL_VAZIO,
-} from '../../domain/entities';
-import { ErrosEtapa, primeiraEtapaComErro, validarEtapa } from '../../domain/useCases';
-import { isApiError } from '../../data';
-import { formularioService, mapearErrosBackend } from '../../services';
+import { Button, Loading, StepIndicator } from '@/components';
+import { BackIcon, CloseIcon, NextIcon } from '@/components/icons/FormIcons';
+import { FormularioVistoria as FormularioVistoriaEntity } from '@/domain/entities';
+import { ErrosEtapa } from '@/domain/useCases';
+import { useFormularioWizard } from '@/hooks/useFormularioWizard';
 import EtapaIdentificacao from './etapas/Etapa1';
 import EtapaCaracteristicasImovel from './etapas/Etapa2';
 import EtapaPadraoConstrutivo from './etapas/Etapa3';
@@ -25,292 +21,72 @@ import EtapaConclusao from './etapas/Etapa12';
 import FormularioConcluido from './FormularioConcluido';
 import './FormularioVistoria.css';
 
-const BackIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M19 12H5" />
-    <polyline points="12 19 5 12 12 5" />
-  </svg>
-);
+type EtapaRenderCtx = {
+  dadosFormulario: FormularioVistoriaEntity;
+  atualizarSecao: <K extends keyof FormularioVistoriaEntity>(
+    secao: K
+  ) => (novos: FormularioVistoriaEntity[K]) => void;
+  erros: ErrosEtapa;
+};
 
-const NextIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M5 12h14" />
-    <polyline points="12 5 19 12 12 19" />
-  </svg>
-);
+function criarRendererEtapa<K extends keyof FormularioVistoriaEntity>(
+  secao: K,
+  Componente: ComponentType<{
+    dados: FormularioVistoriaEntity[K];
+    onChange: (novos: FormularioVistoriaEntity[K]) => void;
+    erros?: ErrosEtapa;
+  }>,
+  passarErros = false
+) {
+  return ({ dadosFormulario, atualizarSecao, erros }: EtapaRenderCtx) => (
+    <Componente
+      dados={dadosFormulario[secao]}
+      onChange={atualizarSecao(secao)}
+      {...(passarErros ? { erros } : {})}
+    />
+  );
+}
 
-const CloseIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="28"
-    height="28"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-  </svg>
-);
+const ETAPAS_RENDERERS: Record<number, (ctx: EtapaRenderCtx) => ReactNode> = {
+  1: criarRendererEtapa('identificacao', EtapaIdentificacao, true),
+  2: criarRendererEtapa('caracteristicasImovel', EtapaCaracteristicasImovel, true),
+  3: criarRendererEtapa('padraoConstrutivo', EtapaPadraoConstrutivo, true),
+  4: criarRendererEtapa('estrutura', EtapaEstrutura),
+  5: criarRendererEtapa('revestimentos', EtapaRevestimentos),
+  6: criarRendererEtapa('conservacao', EtapaConservacao),
+  7: criarRendererEtapa('destinos', EtapaDestinos),
+  8: criarRendererEtapa('intervencoes', EtapaIntervencoes),
+  9: criarRendererEtapa('observacao', EtapaObservacao),
+  10: criarRendererEtapa('remocao', EtapaRemocao),
+  11: criarRendererEtapa('grauRisco', EtapaGrauRisco),
+  12: criarRendererEtapa('conclusao', EtapaConclusao),
+};
 
 const FormularioVistoria = () => {
-  const router = useIonRouter();
   const { id } = useParams<{ id: string }>();
   const contentRef = useRef<HTMLIonContentElement>(null);
-  const [presentToast] = useIonToast();
-  const [etapaAtual, setEtapaAtual] = useState(1);
-  const [dadosFormulario, setDadosFormulario] = useState<FormularioVistoriaEntity>(
-    FORMULARIO_INICIAL_VAZIO
-  );
-  const [erros, setErros] = useState<ErrosEtapa>({});
-  const [isSalvando, setIsSalvando] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [showConcluido, setShowConcluido] = useState(false);
-  const [idVistoriaCriada, setIdVistoriaCriada] = useState<string | null>(null);
 
-  const carregarDados = useCallback(async () => {
-    if (!id) return;
-    setIsLoading(true);
-    try {
-      const form = await formularioService.obterPorVistoriaId(id);
-      if (form) {
-        setDadosFormulario(form);
-        setIdVistoriaCriada(id);
-      } else {
-        avisar('Não foi possível carregar os dados para edição.', 'danger');
-      }
-    } catch (e) {
-      console.error(e);
-      avisar('Erro ao carregar os dados da vistoria.', 'danger');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id]);
+  const {
+    etapaAtual,
+    totalEtapas,
+    infoEtapaAtual,
+    estaNaPrimeiraEtapa,
+    estaNaUltimaEtapa,
+    dadosFormulario,
+    erros,
+    isSalvando,
+    isLoading,
+    showConcluido,
+    handleFechar,
+    handleVoltar,
+    handleProxima,
+    atualizarSecao,
+    handleVisualizarDocumento,
+    handleVoltarHomeConcluido,
+  } = useFormularioWizard(id, contentRef);
 
-  useEffect(() => {
-    carregarDados();
-  }, [carregarDados]);
-
-  const totalEtapas = useMemo(() => ETAPAS_FORMULARIO.length, []);
-  const infoEtapaAtual = useMemo(
-    () => ETAPAS_FORMULARIO[etapaAtual - 1],
-    [etapaAtual]
-  );
-  const estaNaPrimeiraEtapa = etapaAtual === 1;
-  const estaNaUltimaEtapa = etapaAtual === totalEtapas;
-
-  const handleFechar = () => {
-    router.push('/home', 'root', 'replace');
-  };
-
-  const handleVoltar = () => {
-    if (estaNaPrimeiraEtapa) {
-      handleFechar();
-      return;
-    }
-    setErros({});
-    setEtapaAtual((e) => Math.max(1, e - 1));
-    contentRef.current?.scrollToTop(400);
-  };
-
-  const avisar = (message: string, color: 'success' | 'warning' | 'danger') =>
-    presentToast({ message, color, duration: 3500, position: 'top' });
-
-  const irParaEtapaComErros = (etapa: number, novosErros: ErrosEtapa) => {
-    setEtapaAtual(etapa);
-    setErros(novosErros);
-  };
-
-  const enviarFormulario = async () => {
-    const pendente = primeiraEtapaComErro(dadosFormulario);
-    if (pendente) {
-      irParaEtapaComErros(pendente.etapa, pendente.erros);
-      avisar('Corrija os campos destacados antes de concluir.', 'warning');
-      return;
-    }
-
-    setIsSalvando(true);
-    try {
-      const { enviado, id } = await formularioService.enviar(dadosFormulario, idVistoriaCriada);
-      avisar(
-        enviado
-          ? 'Formulário enviado com sucesso!'
-          : 'Sem conexão: o formulário foi salvo e será enviado quando houver internet.',
-        enviado ? 'success' : 'warning'
-      );
-      
-      if (id) {
-        setIdVistoriaCriada(id);
-        setShowConcluido(true);
-      } else {
-        router.push('/home', 'root', 'replace');
-      }
-    } catch (e) {
-      const errosBackend = isApiError(e) && e.status === 422 ? mapearErrosBackend(e.errors) : null;
-      if (errosBackend) {
-        irParaEtapaComErros(errosBackend.etapa, errosBackend.erros);
-        avisar('O servidor recusou alguns campos. Verifique os campos destacados.', 'danger');
-      } else {
-        avisar(isApiError(e) ? e.message : 'Não foi possível enviar o formulário.', 'danger');
-      }
-    } finally {
-      setIsSalvando(false);
-    }
-  };
-
-  const handleProxima = async () => {
-    const novosErros = validarEtapa(etapaAtual, dadosFormulario);
-    if (Object.keys(novosErros).length > 0) {
-      setErros(novosErros);
-      return;
-    }
-
-    setErros({});
-
-    if (estaNaUltimaEtapa) {
-      await enviarFormulario();
-      return;
-    }
-
-    setEtapaAtual((e) => Math.min(totalEtapas, e + 1));
-    contentRef.current?.scrollToTop(400);
-  };
-
-  const atualizarSecao =
-    <K extends keyof FormularioVistoriaEntity>(secao: K) =>
-    (novos: FormularioVistoriaEntity[K]) => {
-      setDadosFormulario((anterior) => ({ ...anterior, [secao]: novos }));
-      if (Object.keys(erros).length > 0) {
-        setErros({});
-      }
-    };
-
-  const handleVisualizarDocumento = () => {
-    if (idVistoriaCriada) {
-      router.push(`/visualizacao-vistoria/${idVistoriaCriada}`, 'forward', 'push');
-    }
-  };
-
-  const handleVoltarHomeConcluido = () => {
-    router.push('/home', 'root', 'replace');
-  };
-
-  const renderEtapa = () => {
-    switch (etapaAtual) {
-      case 1:
-        return (
-          <EtapaIdentificacao
-            dados={dadosFormulario.identificacao}
-            onChange={atualizarSecao('identificacao')}
-            erros={erros}
-          />
-        );
-      case 2:
-        return (
-          <EtapaCaracteristicasImovel
-            dados={dadosFormulario.caracteristicasImovel}
-            onChange={atualizarSecao('caracteristicasImovel')}
-            erros={erros}
-          />
-        );
-      case 3:
-        return (
-          <EtapaPadraoConstrutivo
-            dados={dadosFormulario.padraoConstrutivo}
-            onChange={atualizarSecao('padraoConstrutivo')}
-            erros={erros}
-          />
-        );
-      case 4:
-        return (
-          <EtapaEstrutura
-            dados={dadosFormulario.estrutura}
-            onChange={atualizarSecao('estrutura')}
-          />
-        );
-      case 5:
-        return (
-          <EtapaRevestimentos
-            dados={dadosFormulario.revestimentos}
-            onChange={atualizarSecao('revestimentos')}
-          />
-        );
-      case 6:
-        return (
-          <EtapaConservacao
-            dados={dadosFormulario.conservacao}
-            onChange={atualizarSecao('conservacao')}
-          />
-        );
-      case 7:
-        return (
-          <EtapaDestinos
-            dados={dadosFormulario.destinos}
-            onChange={atualizarSecao('destinos')}
-          />
-        );
-      case 8:
-        return (
-          <EtapaIntervencoes
-            dados={dadosFormulario.intervencoes}
-            onChange={atualizarSecao('intervencoes')}
-          />
-        );
-      case 9:
-        return (
-          <EtapaObservacao
-            dados={dadosFormulario.observacao}
-            onChange={atualizarSecao('observacao')}
-          />
-        );
-      case 10:
-        return (
-          <EtapaRemocao
-            dados={dadosFormulario.remocao}
-            onChange={atualizarSecao('remocao')}
-          />
-        );
-      case 11:
-        return (
-          <EtapaGrauRisco
-            dados={dadosFormulario.grauRisco}
-            onChange={atualizarSecao('grauRisco')}
-          />
-        );
-      case 12:
-        return (
-          <EtapaConclusao
-            dados={dadosFormulario.conclusao}
-            onChange={atualizarSecao('conclusao')}
-          />
-        );
-      default:
-        return null;
-    }
-  };
+  const renderEtapa = () =>
+    ETAPAS_RENDERERS[etapaAtual]?.({ dadosFormulario, atualizarSecao, erros }) ?? null;
 
   return (
     <IonPage className="formulario-page">
@@ -375,8 +151,8 @@ const FormularioVistoria = () => {
         </footer>
 
         {showConcluido && (
-          <FormularioConcluido 
-            onVisualizarDocumento={handleVisualizarDocumento} 
+          <FormularioConcluido
+            onVisualizarDocumento={handleVisualizarDocumento}
             onVoltarHome={handleVoltarHomeConcluido}
           />
         )}

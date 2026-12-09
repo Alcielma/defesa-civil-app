@@ -28,14 +28,11 @@ export type { ConfirmModalProps } from './ConfirmModal';
 export { default as StepIndicator } from './StepIndicator';
 export type { StepIndicatorProps } from './StepIndicator';
 
-export { default as CheckboxGroup } from './CheckboxGroup';
-export type { CheckboxGroupProps } from './CheckboxGroup';
+export { default as OptionGroup, CheckboxGroup, RadioGroup } from './OptionGroup';
+export type { OptionGroupProps, CheckboxGroupProps, RadioGroupProps } from './OptionGroup';
 
 export { default as CheckboxOption } from './CheckboxOption';
 export type { CheckboxOptionProps } from './CheckboxOption';
-
-export { default as RadioGroup } from './RadioGroup';
-export type { RadioGroupProps } from './RadioGroup';
 
 export { default as RadioOption } from './RadioOption';
 export type { RadioOptionProps } from './RadioOption';
@@ -45,3 +42,5 @@ export type { TextAreaProps } from './TextArea';
 
 export { default as ImageUpload } from './ImageUpload';
 export type { ImageUploadProps } from './ImageUpload';
+
+export * from './icons';

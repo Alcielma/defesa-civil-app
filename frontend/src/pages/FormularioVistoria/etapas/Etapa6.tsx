@@ -4,10 +4,10 @@ import {
   OPCOES_ESTADO_CONSERVACAO,
   OPCOES_INSTALACAO_ELETRICA,
   OPCOES_SANITARIO,
-} from '../../../domain/entities';
-import { CheckboxGroup, CheckboxOption, Input, ImageUpload } from '../../../components';
+} from '@/domain/entities';
+import { CheckboxGroup, CheckboxOption, Input, ImageUpload } from '@/components';
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa6.css';
+import './Etapas.css';
 
 export interface EtapaConservacaoProps {
   dados: DadosConservacao;

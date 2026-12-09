@@ -7,6 +7,12 @@ export interface LocalVistoriaRow {
   dirty: boolean;
 }
 
+export interface LocalFormularioRow {
+  id: string;
+  payload: Record<string, unknown>;
+  updatedAt: number;
+}
+
 export type SyncQueueStatus = 'pendente' | 'erro';
 
 export interface LocalSyncQueueRow {
@@ -54,6 +60,12 @@ type VistoriaSqlRow = {
   dirty: number;
 };
 
+type FormularioSqlRow = {
+  id: string;
+  payload: string;
+  updatedAt: number;
+};
+
 type SyncQueueSqlRow = {
   id: string;
   entity: string;
@@ -71,6 +83,12 @@ const vistoriaFromSql = (row: VistoriaSqlRow): LocalVistoriaRow => ({
   payload: JSON.parse(row.payload) as Record<string, unknown>,
   updatedAt: row.updatedAt,
   dirty: !!row.dirty,
+});
+
+const formularioFromSql = (row: FormularioSqlRow): LocalFormularioRow => ({
+  id: row.id,
+  payload: JSON.parse(row.payload) as Record<string, unknown>,
+  updatedAt: row.updatedAt,
 });
 
 const queueRowFromSql = (row: SyncQueueSqlRow): LocalSyncQueueRow => ({
@@ -230,6 +248,45 @@ export const localDb = {
       },
       async clear(): Promise<void> {
         await db.run('DELETE FROM sync_queue;');
+      },
+    };
+  },
+
+  async formularios() {
+    const db = await getDb();
+    return {
+      async getAll(): Promise<LocalFormularioRow[]> {
+        const res = await db.query('SELECT * FROM formularios;');
+        return ((res.values ?? []) as FormularioSqlRow[]).map(formularioFromSql);
+      },
+      async get(id: string): Promise<LocalFormularioRow | undefined> {
+        const res = await db.query('SELECT * FROM formularios WHERE id = ? LIMIT 1;', [id]);
+        const row = (res.values ?? [])[0] as FormularioSqlRow | undefined;
+        return row ? formularioFromSql(row) : undefined;
+      },
+      async put(
+        value: Omit<LocalFormularioRow, 'updatedAt'> & { updatedAt?: number }
+      ): Promise<void> {
+        const updatedAt = value.updatedAt ?? Date.now();
+        await db.run(
+          'INSERT OR REPLACE INTO formularios (id, payload, updatedAt) VALUES (?, ?, ?);',
+          [value.id, JSON.stringify(value.payload), updatedAt]
+        );
+      },
+      async bulkPut(values: LocalFormularioRow[]): Promise<void> {
+        if (values.length === 0) return;
+        await db.executeSet(
+          values.map((v) => ({
+            statement: 'INSERT OR REPLACE INTO formularios (id, payload, updatedAt) VALUES (?, ?, ?);',
+            values: [v.id, JSON.stringify(v.payload), v.updatedAt],
+          }))
+        );
+      },
+      async delete(id: string): Promise<void> {
+        await db.run('DELETE FROM formularios WHERE id = ?;', [id]);
+      },
+      async clear(): Promise<void> {
+        await db.run('DELETE FROM formularios;');
       },
     };
   },

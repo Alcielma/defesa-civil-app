@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection, SQLiteDBConnection } from '@capacitor-community/sqlite';
-import { env } from '../api/env';
+import { env } from '@/data/api/env';
 import { runMigrations } from './migrations';
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);

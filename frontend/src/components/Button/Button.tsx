@@ -45,7 +45,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * Acessibilidade: `aria-busy` implícito via `loading`, label em texto dentro do span.
  *
  * @example
- * import Button from '../../components/Button';
+ * import Button from '@/components/Button';
  *
  * // Botão primário padrão
  * <Button onClick={() => alert('Olá!')}>Clique aqui</Button>

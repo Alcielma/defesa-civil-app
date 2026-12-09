@@ -75,7 +75,7 @@ const EyeOffIcon = () => (
  * - Gerador automático de `id` caso não informado (mantém acessibilidade label ↔ input)
  *
  * @example
- * import Input from '../../components/Input';
+ * import Input from '@/components/Input';
  *
  * // Campo de e-mail com ícone e validação
  * <Input

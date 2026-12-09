@@ -1,4 +1,4 @@
-import { Vistoria, StatusVistoria } from '../../domain/entities';
+import { Vistoria, StatusVistoria } from '@/domain/entities';
 import './VistoriaCard.css';
 
 export interface VistoriaCardProps {
@@ -9,7 +9,6 @@ export interface VistoriaCardProps {
 
 const LABEL_STATUS: Record<StatusVistoria, string> = {
   [StatusVistoria.PENDENTE]: 'Pendente',
-  [StatusVistoria.EM_CURSO]: 'Em Andamento',
   [StatusVistoria.CONCLUIDA]: 'Concluído',
 };
 

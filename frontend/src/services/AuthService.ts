@@ -1,4 +1,4 @@
-import { Usuario } from '../store/useAuthStore';
+import { Usuario } from '@/domain/entities';
 import {
   apiClient,
   authOfflineStore,
@@ -7,8 +7,10 @@ import {
   storageKeyValue,
   ApiError,
   setCachedToken,
-} from '../data';
-import { gerarHashSenha, verificarSenha } from '../utils/passwordHash';
+  setTokenProvider,
+} from '@/data';
+import { gerarHashSenha, verificarSenha } from '@/utils/passwordHash';
+import { mapearUsuario } from './mappers';
 
 export interface LoginPayload {
   email: string;
@@ -24,13 +26,6 @@ export interface LoginResponse {
   origem: OrigemLogin;
 }
 
-type LaravelUserShape = {
-  id: number | string;
-  name: string;
-  email: string;
-  [key: string]: unknown;
-};
-
 const EMAIL_MOCK_FALLBACK = 'agente@defesa-civil.com';
 const SENHA_MOCK_FALLBACK = '123456';
 
@@ -45,33 +40,25 @@ const USUARIO_MOCK_OFFLINE: Usuario = {
   matricula: 'DC-2026-001',
 };
 
-const mapearUsuario = (raw: unknown): Usuario | null => {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Partial<LaravelUserShape & { nome?: string }>;
-  const id = obj.id != null ? String(obj.id) : '';
-  const nome = (obj.nome as string | undefined) ?? (obj.name as string | undefined) ?? '';
-  const email = (obj.email as string | undefined) ?? '';
-  if (!id || !email) return null;
-  return {
-    id,
-    nome,
-    email,
-    cargo: obj.cargo as string | undefined,
-    matricula: obj.matricula as string | undefined,
-  };
-};
-
 export interface AuthServiceInterface {
   login(email: string, senha: string): Promise<LoginResponse>;
   logout(token?: string | null): Promise<void>;
   me(): Promise<Usuario>;
+  lerSessaoLocal(): { usuario: Usuario | null; token: string | null };
+  inicializarSessaoApi(): void;
+  limparSessaoLocal(): void;
 }
 
 export class AuthService implements AuthServiceInterface {
-  private lerSessaoOffline(): { usuario: Usuario | null; token: string | null } {
+  lerSessaoLocal(): { usuario: Usuario | null; token: string | null } {
     const usuario = storageKeyValue.getJson<Usuario>(env.OFFLINE_USER_KEY);
     const token = storageKeyValue.get(env.OFFLINE_TOKEN_KEY);
     return { usuario, token };
+  }
+
+  inicializarSessaoApi(): void {
+    setTokenProvider(() => storageKeyValue.get(env.OFFLINE_TOKEN_KEY));
+    setCachedToken(storageKeyValue.get(env.OFFLINE_TOKEN_KEY));
   }
 
   private salvarSessao(resposta: LoginResponse): void {
@@ -80,7 +67,7 @@ export class AuthService implements AuthServiceInterface {
     setCachedToken(resposta.token);
   }
 
-  private limparSessao(): void {
+  limparSessaoLocal(): void {
     storageKeyValue.remove(env.OFFLINE_USER_KEY);
     storageKeyValue.remove(env.OFFLINE_TOKEN_KEY);
     setCachedToken(null);
@@ -192,7 +179,7 @@ export class AuthService implements AuthServiceInterface {
           email.toLowerCase() === EMAIL_MOCK_FALLBACK &&
           senha === SENHA_MOCK_FALLBACK;
         if (mockValido) {
-          const offline = this.lerSessaoOffline();
+          const offline = this.lerSessaoLocal();
           const sessao: LoginResponse = {
             token: offline.token ?? `offline-token-${Date.now()}`,
             user: offline.usuario ?? USUARIO_MOCK_OFFLINE,
@@ -207,7 +194,7 @@ export class AuthService implements AuthServiceInterface {
   }
 
   async logout(tokenAtual?: string | null): Promise<void> {
-    const token = tokenAtual ?? this.lerSessaoOffline().token;
+    const token = tokenAtual ?? this.lerSessaoLocal().token;
     try {
       if (token) {
         await apiClient
@@ -215,7 +202,7 @@ export class AuthService implements AuthServiceInterface {
           .catch(() => undefined);
       }
     } finally {
-      this.limparSessao();
+      this.limparSessaoLocal();
     }
   }
 
@@ -230,7 +217,7 @@ export class AuthService implements AuthServiceInterface {
       }
       throw { message: 'Dados de usuário inválidos.', status: 500 } as ApiError;
     } catch {
-      const { usuario } = this.lerSessaoOffline();
+      const { usuario } = this.lerSessaoLocal();
       if (usuario) return usuario;
       throw { message: 'Sessão offline não encontrada.', status: 401 } as ApiError;
     }

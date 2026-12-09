@@ -1,4 +1,4 @@
-import { isApiError, localDb, LocalSyncQueueRow } from '../data';
+import { isApiError, localDb, LocalSyncQueueRow } from '@/data';
 import { networkAdapter } from './network';
 
 /**

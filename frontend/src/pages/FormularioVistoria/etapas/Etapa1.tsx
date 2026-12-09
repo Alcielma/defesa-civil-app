@@ -1,6 +1,6 @@
-import { DadosIdentificacao } from '../../../domain/entities';
-import { Input } from '../../../components';
-import './Etapa1.css';
+import { DadosIdentificacao } from '@/domain/entities';
+import { Input } from '@/components';
+import './Etapas.css';
 
 export interface EtapaIdentificacaoProps {
   dados: DadosIdentificacao;

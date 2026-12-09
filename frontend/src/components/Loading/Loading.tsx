@@ -43,7 +43,7 @@ export interface LoadingProps {
  * - **Sem imagens**: spinner feito 100% com CSS (leve e escalável em qualquer resolução).
  *
  * @example
- * import Loading from '../../components/Loading';
+ * import Loading from '@/components/Loading';
  *
  * // Loading pequeno ao lado de texto (inline)
  * <Loading size="sm" color="orange" />

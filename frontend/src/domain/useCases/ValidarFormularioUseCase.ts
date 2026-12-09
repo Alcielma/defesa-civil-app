@@ -1,4 +1,4 @@
-import { FormularioVistoria } from '../entities';
+import { FormularioVistoria } from '@/domain/entities';
 
 /** Mensagens de erro por campo da etapa (chave = nome do campo no front). */
 export type ErrosEtapa = Record<string, string>;
@@ -36,11 +36,11 @@ const validarPadraoConstrutivo = ({ padraoConstrutivo: d }: FormularioVistoria):
   if (!inteiroOuVazio(d.numeroComodos)) erros.numeroComodos = somenteInteiro;
   if (!inteiroOuVazio(d.numeroDormitorios)) erros.numeroDormitorios = somenteInteiro;
   if (!inteiroOuVazio(d.tempoConstrucao)) erros.tempoConstrucao = somenteInteiro;
-  if (!d.piso) erros.piso = 'Selecione o tipo de piso';
+  if (!d.piso || d.piso.length === 0) erros.piso = 'Selecione o tipo de piso';
   if (!tamanhoMaximo(d.outroPisoEspecificacao, 255)) {
     erros.outroPisoEspecificacao = 'Máximo de 255 caracteres';
   }
-  if (!d.situacaoPiso) erros.situacaoPiso = 'Selecione a situação do piso';
+  if (!d.situacaoPiso || d.situacaoPiso.length === 0) erros.situacaoPiso = 'Selecione a situação do piso';
   return erros;
 };
 

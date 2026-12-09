@@ -6,6 +6,7 @@ import { jsPDF } from 'jspdf';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
+import { getDevHeaders } from '@/data';
 
 interface PrintOptions {
   fileName: string;
@@ -20,7 +21,7 @@ const urlParaBase64 = async (src: string): Promise<string | null> => {
   try {
     const response = await fetch(src, {
       mode: 'cors',
-      headers: { 'ngrok-skip-browser-warning': 'true' },
+      headers: getDevHeaders(),
     });
     if (!response.ok) return null;
     const blob = await response.blob();

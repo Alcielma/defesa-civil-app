@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useIonActionSheet } from '@ionic/react';
 import { Camera, MediaResult } from '@capacitor/camera';
 import { cameraOutline, close, imagesOutline } from 'ionicons/icons';
-import { compactarImagem } from '../../utils/compactarImagem';
+import { compactarImagem } from '@/utils/compactarImagem';
 import './ImageUpload.css';
 
 /**

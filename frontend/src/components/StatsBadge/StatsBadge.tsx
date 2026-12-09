@@ -1,4 +1,4 @@
-import { ContagemVistorias } from '../../domain/entities';
+import { ContagemVistorias } from '@/domain/entities';
 import './StatsBadge.css';
 
 export interface StatsBadgeProps {
