@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from 'react';
 import {
   IonContent,
   IonPage,
@@ -8,7 +7,6 @@ import {
   IonButton,
   IonIcon,
   IonTitle,
-  useIonToast,
   IonLoading,
   useIonRouter,
 } from '@ionic/react';
@@ -17,8 +15,7 @@ import {
   chevronBackOutline,
 } from 'ionicons/icons';
 import {
-  FormularioVistoria,
-  FORMULARIO_INICIAL_VAZIO,
+  ROTULOS_IMAGENS_FORMULARIO,
   OPCOES_LOCALIZACAO,
   OPCOES_PRINCIPAIS_CAUSAS,
   OPCOES_PISO,
@@ -40,80 +37,17 @@ import {
   OPCOES_MOTIVO_REMOCAO,
   OPCOES_ENCAMINHAMENTOS,
 } from '@/domain/entities';
-import { formularioService } from '@/services';
 import { getLabels } from '@/utils/formUtils';
-import { usePdfExport } from '@/hooks/usePdfExport';
+import { usePdfExport, useVisualizacaoVistoria } from '@/hooks';
+import { DownloadIcon } from '@/components';
 import { PdfHeader, PdfSection, PdfFieldRow, PdfFooter } from './components';
 import './VisualizacaoVistoria.css';
-
-const IMAGE_LABELS: Record<string, string> = {
-  imagemLocalizacao: 'Localização',
-  imagemPrincipaisCausas: 'Principais Causas',
-  imagemPiso: 'Piso',
-  imagemSituacaoPiso: 'Situação do Piso',
-  imagemEstrutura: 'Estrutura',
-  imagemVedacao: 'Vedação',
-  imagemSituacaoParede: 'Situação da Parede',
-  imagemRevestimentoExterno: 'Revestimento Externo',
-  imagemRevestimentoInterno: 'Revestimento Interno',
-  imagemCobertura: 'Cobertura',
-  imagemConservacaoCobertura: 'Conservação da Coberta',
-  imagemConservacaoEdificacao: 'Conservação da Edificação',
-  imagemInstalacaoEletrica: 'Instalação Elétrica',
-  imagemSanitario: 'Sanitário',
-  imagemDestinoEsgoto: 'Destino de Esgoto',
-  imagemDestinoAguasServidas: 'Águas Servidas',
-  imagemDestinoLixo: 'Destino de Lixo',
-  imagemParede: 'Intervenção Parede',
-  imagemCoberta: 'Intervenção Coberta',
-  imagemIndicacaoAtuacao: 'Indicação de Atuação',
-  imagemIndicacaoDemolicao: 'Indicação de Demolição',
-  imagemPisoIntervencao: 'Intervenção Piso',
-  imagemMotivoRemocao: 'Motivo da Remoção',
-  imagemEncaminhamentos: 'Encaminhamentos',
-};
-
-const DownloadIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <polyline points="7 10 12 15 17 10" />
-    <line x1="12" y1="15" x2="12" y2="3" />
-  </svg>
-);
 
 const VisualizacaoVistoria = () => {
   const router = useIonRouter();
   const { id } = useParams<{ id: string }>();
-  const [dados, setDados] = useState<FormularioVistoria>(FORMULARIO_INICIAL_VAZIO);
-  const [isLoading, setIsLoading] = useState(true);
-  const [presentToast] = useIonToast();
+  const { dados, isLoading } = useVisualizacaoVistoria(id);
   const { exportToPdf } = usePdfExport();
-
-  const carregarDados = useCallback(async () => {
-    if (!id) return;
-    setIsLoading(true);
-    try {
-      const form = await formularioService.obterPorVistoriaId(id);
-      if (form) setDados(form);
-      else {
-        presentToast({
-          message: 'Não foi possível carregar os dados.',
-          duration: 3000,
-          color: 'danger',
-          position: 'bottom',
-        });
-      }
-    } catch (e) {
-      console.error(e);
-      presentToast({ message: 'Erro ao carregar vistoria.', duration: 3000, color: 'danger', position: 'bottom' });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id, presentToast]);
-
-  useEffect(() => {
-    carregarDados();
-  }, [carregarDados]);
 
   const handleDownload = () => {
     const nomeTitular = dados.identificacao.titular || 'vistoria';
@@ -149,7 +83,7 @@ const VisualizacaoVistoria = () => {
   
   const adicionarSeExiste = (labelKey: string, url?: string) => {
     if (url && url.trim()) {
-      fotos.push({ label: IMAGE_LABELS[labelKey] || labelKey, url });
+      fotos.push({ label: ROTULOS_IMAGENS_FORMULARIO[labelKey] || labelKey, url });
     }
   };
 
@@ -247,7 +181,11 @@ const VisualizacaoVistoria = () => {
             </PdfSection>
 
             <PdfSection title="ESTRUTURA E VEDAÇÃO:">
-              <PdfFieldRow label="ESTRUTURA" value={getLabels(dados.estrutura.estrutura, OPCOES_ESTRUTURA)} wrap />
+              <PdfFieldRow 
+                label="ESTRUTURA" 
+                value={getLabels(dados.estrutura.estrutura, OPCOES_ESTRUTURA, dados.estrutura.outraEstruturaEspecificacao)} 
+                wrap 
+              />
               <PdfFieldRow 
                 label="VEDAÇÃO" 
                 value={getLabels(dados.estrutura.vedacao, OPCOES_VEDACAO, dados.estrutura.outraVedacaoEspecificacao)} 

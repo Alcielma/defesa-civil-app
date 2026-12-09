@@ -3,16 +3,16 @@ import {
   DadosCaracteristicasImovel,
   OPCOES_LOCALIZACAO,
   OPCOES_PRINCIPAIS_CAUSAS,
-} from '../../../domain/entities';
+} from '@/domain/entities';
 
 import {
   CheckboxGroup,
   CheckboxOption,
   ImageUpload,
-} from '../../../components';
+} from '@/components';
 
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa2.css';
+import './Etapas.css';
 
 export interface EtapaCaracteristicasImovelProps {
   dados: DadosCaracteristicasImovel;

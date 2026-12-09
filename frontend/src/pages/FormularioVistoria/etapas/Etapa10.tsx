@@ -3,10 +3,10 @@ import {
   OPCAO_MOTIVO_REMOCAO_OUTRO,
   OPCOES_ENCAMINHAMENTOS,
   OPCOES_MOTIVO_REMOCAO,
-} from '../../../domain/entities';
-import { CheckboxGroup, CheckboxOption, Input, ImageUpload } from '../../../components';
+} from '@/domain/entities';
+import { CheckboxGroup, CheckboxOption, Input, ImageUpload } from '@/components';
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa10.css';
+import './Etapas.css';
 
 export interface EtapaRemocaoProps {
   dados: DadosRemocao;

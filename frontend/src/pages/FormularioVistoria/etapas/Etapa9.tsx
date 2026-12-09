@@ -1,6 +1,6 @@
-import { DadosObservacao } from '../../../domain/entities';
-import { TextArea } from '../../../components';
-import './Etapa9.css';
+import { DadosObservacao } from '@/domain/entities';
+import { TextArea } from '@/components';
+import './Etapas.css';
 
 export interface EtapaObservacaoProps {
   dados: DadosObservacao;

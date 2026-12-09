@@ -5,10 +5,10 @@ import {
   OPCOES_INTERVENCAO_COBERTA,
   OPCOES_INTERVENCAO_PAREDE,
   OPCOES_INTERVENCAO_PISO,
-} from '../../../domain/entities';
-import { CheckboxGroup, CheckboxOption, ImageUpload } from '../../../components';
+} from '@/domain/entities';
+import { CheckboxGroup, CheckboxOption, ImageUpload } from '@/components';
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa8.css';
+import './Etapas.css';
 
 export interface EtapaIntervencoesProps {
   dados: DadosIntervencoes;

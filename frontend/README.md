@@ -1,253 +1,160 @@
-# 🏗️ Arquitetura do Projeto - Defesa Civil Vistorias
+# 📱 Frontend — Defesa Civil Vistorias
 
-Este documento explica a arquitetura modular baseada em Clean Architecture, organizada para separar responsabilidades e facilitar a manutenção.
-
----
-
-## 📁 Estrutura de Pastas
-
-```
-frontend/src/
-├── pages/          # Como o usuário interage com o sistema?
-├── components/     # Componentes UI reutilizáveis
-├── domain/         # O que é o dado? O que o sistema faz? (REGRAS)
-│   ├── entities/   # Entidades de negócio
-│   └── useCases/   # Casos de uso
-├── repositories/   # CONTRATOS - interfaces de dados
-├── data/           # IMPLEMENTAÇÃO - como os dados são persistidos
-├── sync/           # Sincronização offline → online
-├── services/       # Como executar operações técnicas? (nativos)
-├── store/          # Estado global da aplicação
-├── routes/         # Configuração de rotas
-├── utils/          # Funções auxiliares
-├── theme/          # Tema visual
-└── App.tsx
-```
+Aplicação mobile/web **offline-first** para registro, consulta e exportação em PDF de vistorias técnicas da Defesa Civil, construída com **React 19**, **TypeScript**, **Ionic 9**, **Capacitor 8**, **Vite 8** e **SQLite** local.
 
 ---
 
-## 🧩 Conceitos Fundamentais
+## 🛠️ Pré-requisitos
 
-### 1. ENTITY (Entidade) → `domain/entities/`
-> **O que é o objeto/dado?**
+- **Node.js** 18+ e **npm**
+- **Android Studio / SDK** (opcional, apenas para compilar ou rodar no Android via Capacitor)
+- Backend Laravel rodando (ou `VITE_ENABLE_MOCK_LOGIN=true` para testes locais sem backend)
 
-São as classes/modelos que representam o **negócio puro**. Não dependem de nenhuma biblioteca, framework ou tecnologia externa.
+---
 
-**Exemplo:**
-```typescript
-// Vistoria.ts
-export class Vistoria {
-  id: string;
-  imovelId: string;
-  dataVistoria: Date;
-  status: 'pendente' | 'em_andamento' | 'finalizada';
-  fotos: Foto[];
-  // ...
-}
+## 🚀 Como rodar o projeto
+
+### 1. Instalar dependências
+```bash
+cd frontend
+npm install
+```
+> O script `postinstall` (`scripts/copy-sqlite-wasm.mjs`) copia automaticamente o `sql-wasm.wasm` para `public/assets` para o SQLite funcionar também no navegador.
+
+### 2. Configurar variáveis de ambiente
+Crie um arquivo `.env` a partir do `.env.example`:
+```bash
+cp .env.example .env
 ```
 
-**Localização:** `src/domain/entities/`
-- `Vistoria.ts` — objeto vistoria
-- `Imovel.ts` — objeto imóvel
-- `Foto.ts` — objeto foto/evidência
+Principais variáveis disponíveis (lidas em `src/data/api/env.ts` e `src/services/AuthService.ts`):
 
----
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `VITE_API_URL` | `http://127.0.0.1:8001` *(no `.env.example`: `8000`)* | URL base do backend Laravel |
+| `VITE_API_PREFIX` | `/api` | Prefixo das rotas da API |
+| `VITE_SOCKET_URL` | `""` | URL do servidor de socket (opcional) |
+| `VITE_ENABLE_MOCK_LOGIN` | `false` | Se `true`, habilita login offline de demonstração (`agente@defesa-civil.com` / `123456`) |
+| `VITE_STORAGE_DB` | `defesa_civil_db` | Nome do banco SQLite local |
+| `VITE_STORAGE_DB_VERSION` | `1` | Versão do banco SQLite |
+| `VITE_NGROK_SKIP_WARNING` | — | Se `true` (ou em dev/URL com `ngrok`), envia `ngrok-skip-browser-warning: true` |
 
-### 2. USE CASE (Caso de Uso) → `domain/useCases/`
-> **O que o sistema precisa fazer?**
-
-Representam as **regras de negócio** — as ações que o usuário pode realizar. Cada caso de uso tem **uma única responsabilidade**. Ele sabe O QUE fazer, mas não sabe COMO fazer (delega para repositories/services).
-
-**Exemplo:**
-```typescript
-// CriarVistoria.ts
-export class CriarVistoria {
-  constructor(private vistoriaRepo: VistoriaRepository) {}
-
-  async execute(dados: DadosNovaVistoria): Promise<Vistoria> {
-    // 1. Valida dados (regra de negócio)
-    // 2. Cria entidade
-    // 3. Persiste via repository
-    // 4. Retorna resultado
-  }
-}
-```
-
-**Localização:** `src/domain/useCases/`
-- `CriarVistoria.ts` — iniciar uma nova vistoria
-- `FinalizarVistoria.ts` — marcar vistoria como concluída
-- `BuscarVistorias.ts` — listar vistorias do usuário
-- `SincronizarVistorias.ts` — enviar dados locais para API
-
----
-
-### 3. REPOSITORY → `repositories/` (Contrato) + `data/` (Implementação)
-> **Como os dados são armazenados/recuperados?**
-
-#### 3.1 Contrato (`repositories/`) — Interface
-Define **o que** o repositório deve fazer, sem dizer **como**.
-```typescript
-// VistoriaRepository.ts
-export interface VistoriaRepository {
-  criar(vistoria: Vistoria): Promise<Vistoria>;
-  buscarTodos(): Promise<Vistoria[]>;
-  atualizar(id: string, dados: Partial<Vistoria>): Promise<Vistoria>;
-}
-```
-
-#### 3.2 Implementação (`data/`)
-- **SQLite** (`data/sqlite/`) — armazenamento local/offline no dispositivo
-- **API** (`data/api/`) — comunicação com o backend via HTTP
-
-**Isso permite:**
-✅ Usar SQLite quando offline  
-✅ Usar API quando online  
-✅ Trocar implementação sem tocar no Use Case
-
----
-
-### 4. SERVICE → `services/`
-> **Como executar determinada operação técnica?**
-
-Serviços são wrappers para APIs nativas ou operações técnicas complexas. Isolam dependências externas.
-
-**Localização:** `src/services/`
-- `camera.ts` — tira fotos, acessa câmera do dispositivo (`@capacitor/camera`)
-- `location.ts` — pega GPS/coordenadas (`@capacitor/geolocation`)
-- `network.ts` — verifica se tem internet (`@capacitor/network`)
-
-**Exemplo:**
-```typescript
-// services/camera.ts
-export async function tirarFoto(): Promise<Foto> {
-  // Usa @capacitor/camera → retorna Foto (entidade)
-}
-```
-
----
-
-### 5. PAGE → `pages/`
-> **Como o usuário interage com isso?**
-
-São as telas do app. A página:
-1. Ouve ações do usuário (clique, digitação)
-2. Chama um **Use Case**
-3. Atualiza a **Store** ou estado local
-4. Renderiza os **Components**
-
-**Localização:** `src/pages/`
-| Pasta               | Descrição                          |
-|---------------------|------------------------------------|
-| `Login/`            | Tela de autenticação               |
-| `Home/`             | Dashboard inicial                  |
-| `Vistorias/`        | Lista de vistorias cadastradas     |
-| `NovaVistoria/`     | Formulário de nova vistoria        |
-| `DetalhesVistoria/` | Visualizar/editar vistoria existente |
-
-**Exemplo de fluxo:**
-```
-Usuário clica "Nova Vistoria" 
-  → Page chama CriarVistoriaUseCase
-    → UseCase valida e pede Repository.criar()
-      → Repository salva no SQLite local
-    → UseCase retorna Vistoria
-  → Page navega para DetalhesVistoria
-```
-
----
-
-### 6. COMPONENTS → `components/`
-Peças reutilizáveis de interface usadas pelas páginas.
-
-| Pasta            | Descrição                               |
-|------------------|-----------------------------------------|
-| `Button/`        | Botão padrão do app                     |
-| `Input/`         | Campo de texto com validação            |
-| `VistoriaCard/`  | Card que resume uma vistoria na lista   |
-| `Loading/`       | Tela/spinner de carregamento            |
-
----
-
-### 7. STORE → `store/`
-Estado global da aplicação (usando Zustand, por exemplo).
-
-| Arquivo               | O que guarda?                          |
-|-----------------------|----------------------------------------|
-| `useAuthStore.ts`     | Dados do usuário logado, token JWT     |
-| `useVistoriaStore.ts` | Lista de vistorias, vistoria atual, filtros |
-
----
-
-### 8. SYNC → `sync/`
-Motor de sincronização offline-first.
-
-| Arquivo             | Responsabilidade                              |
-|---------------------|-----------------------------------------------|
-| `SyncEngine.ts`     | Orquestra todo o processo de sync             |
-| `SyncQueue.ts`      | Fila de operações pendentes (criar/atualizar) |
-| `SyncStatus.ts`     | Estado: 'sincronizado' / 'pendente' / 'erro'  |
-
-Funcionamento:
-1. Toda operação offline entra na `SyncQueue`
-2. Quando a internet voltar, o `SyncEngine` processa a fila
-3. Envia para API e marca como sincronizado
-
----
-
-## 🔁 Fluxo Completo de Dados
-
-```
-┌──────────┐   chama   ┌───────────┐   usa    ┌──────────────┐
-│  PAGE    │──────────▶│ USE CASE  │─────────▶│ REPOSITORY   │
-│ (UI)     │           │ (Regras)  │          │ (Interface)  │
-└──────────┘           └───────────┘          └──────┬───────┘
-     ▲                                               │
-     │ atualiza                                  implementa
-     │                                               ▼
-┌────┴─────┐                                   ┌──────────────┐
-│  STORE   │                                   │  SQLite /    │
-│ (Estado) │                                   │  API Rest    │
-└──────────┘                                   └──────────────┘
-```
-
----
-
-## 🎯 Por que essa arquitetura?
-
-| Benefício            | Como isso ajuda?                                         |
-|----------------------|---------------------------------------------------------|
-| **Testável**         | Use cases não dependem de UI → teste unitário fácil     |
-| **Offline-first**    | SQLite local + SyncEngine = app funciona sem internet   |
-| **Manutenível**      | Trocar API por outro backend = só mudar `data/api/`     |
-| **Equipe**           | Frontender mexe em `pages/`, backender em `domain/`     |
-| **Escalável**        | Adicionar "RelatorioVistoria" = 1 Entity + 1 UseCase    |
-
----
-
-## 🚀 Começando
+### 3. Scripts disponíveis
 
 ```bash
-# Instalar dependências
-npm install
-
-# Rodar em dev (web)
+# Servidor de desenvolvimento web
 npm run dev
 
-# Build para produção
+# Verificação TypeScript + build de produção (gera dist/)
 npm run build
 
-# Adicionar plataforma Android
-npx cap add android
+# Visualizar o build de produção localmente
+npm run preview
 
-# Sincronizar mudanças
-npx cap sync
+# Testes unitários (Vitest)
+npm run test.unit -- --run
+
+# Testes E2E (Cypress)
+npm run test.e2e
+
+# Lint (ESLint)
+npm run lint
+```
+
+### 4. Executar no Android (Capacitor)
+```bash
+npm run build
+npx cap sync android
+npx cap open android
 ```
 
 ---
 
-> 💡 **Regra de ouro:** Se você está em dúvida onde colocar o código, pergunte:
-> - É um **dado**? → `domain/entities`
-> - É uma **ação do negócio**? → `domain/useCases`
-> - É **câmera/GPS/rede**? → `services/`
-> - É **salvar no banco/API**? → `data/`
-> - É **tela do usuário**? → `pages/`
+## 📁 Estrutura de Pastas (`src/`)
+
+O projeto utiliza o alias `@/*` (configurado em `tsconfig.json` e `vite.config.ts`) apontando para `src/*`. Imports entre camadas devem usar `@/` e consumir os arquivos `index.ts` (barrel files) de cada módulo.
+
+```text
+frontend/src/
+├── domain/                 # Regras de negócio puras (sem dependência de UI, HTTP ou SQLite)
+│   ├── entities/           # Entidades, tipos, opções e defaults (Vistoria, Usuario, FormularioVistoria)
+│   ├── repositories/       # Contratos/interfaces (ex: IVistoriaRepository)
+│   └── useCases/           # Casos de uso (listagem, busca, filtro, contagem, validação do formulário)
+├── data/                   # Infraestrutura de dados
+│   ├── api/                # Cliente HTTP (apiClient.ts) e configuração de ambiente (env.ts)
+│   └── sqlite/             # Persistência local (localDb.ts, authOfflineStore.ts, storageKeyValue.ts, migrations/)
+├── sync/                   # Motor de sincronização offline → online
+│   ├── syncEngine.ts       # Fila com retry e backoff exponencial (30s até 1h)
+│   ├── autoSync.ts         # Gatilhos automáticos (rede, foco do app, intervalo periódico)
+│   └── network.ts          # Monitoramento de conectividade (@capacitor/network)
+├── services/               # Orquestração entre API, cache local e fila + conversão de payloads
+│   ├── AuthService.ts      # Login online/offline, sessão local e refresh de usuário
+│   ├── FormularioService.ts# Envio, listagem, cache SQLite-first e sincronização de formulários
+│   ├── VistoriaService.ts  # Listagem consolidada (enviados + fila) e contagem para a Home
+│   ├── sincronizacao.ts    # Registra handlers no syncEngine e liga a sincronização automática
+│   └── mappers/            # Mappers API ↔ Domínio e erros 422 do Laravel
+├── store/                  # Estado global React (AuthProvider e useAuthStore)
+├── hooks/                  # Hooks de tela (useFormularioWizard, useVistoriasHome, useVisualizacaoVistoria, usePdfExport)
+├── components/             # Componentes UI reutilizáveis (OptionGroup, Input, Button, VistoriaCard, icons/, etc.)
+├── pages/                  # Telas e rotas do app
+│   ├── Login/              # Autenticação online/offline
+│   ├── Home/               # Dashboard, filtros, busca e listagem de vistorias
+│   ├── FormularioVistoria/ # Wizard de 12 etapas (etapas/) e tela de conclusão
+│   └── VisualizacaoVistoria/ # Visualização detalhada e exportação em PDF (components/)
+├── utils/                  # Utilitários puros (validação, formatação, compactação de imagem, hash de senha)
+├── theme/                  # Variáveis CSS globais do tema
+└── App.tsx                 # Setup do Ionic, AuthProvider, SincronizacaoAutomatica e rotas
+```
+
+---
+
+## 🧭 Direção de Dependências e Fluxo de Dados
+
+As dependências seguem o sentido de fora para dentro, mantendo `domain/` isolado:
+
+```text
+pages / components / hooks / store
+               │
+               ▼
+           services  ◄──── sync (syncEngine, network)
+          /        \
+         ▼          ▼
+      domain       data (apiClient, localDb, authOfflineStore)
+```
+
+### Regra rápida: onde colocar código novo?
+- **Modelo, tipo ou constante do formulário/domínio** → `src/domain/entities/`
+- **Regra de validação, busca, filtro ou contrato de repositório** → `src/domain/useCases/` ou `src/domain/repositories/`
+- **Comunicação com API ou tabela/migration SQLite** → `src/data/api/` ou `src/data/sqlite/`
+- **Conversão de campos entre backend Laravel e frontend** → `src/services/mappers/`
+- **Orquestração online/offline de uma entidade** → `src/services/` (e registrar o handler em `src/services/sincronizacao.ts`)
+- **Estado e efeitos de uma tela específica** → `src/hooks/`
+- **Componente visual reutilizável ou ícone SVG** → `src/components/` (e `src/components/icons/`)
+- **Nova tela** → `src/pages/<NomeDaPagina>/` (com `index.ts`) e rota registrada em `src/App.tsx`
+
+---
+
+## 🔄 Como funciona o modo Offline-First
+
+1. **Autenticação**:
+   - No primeiro login online, o `AuthService` salva o token/usuário e grava uma credencial local com hash PBKDF2 (`authOfflineStore.ts` + `utils/passwordHash.ts`).
+   - Sem internet, o app valida a senha informada contra o hash salvo localmente.
+2. **Envio e edição de formulários**:
+   - Online, `FormularioService.enviar()` envia diretamente para `POST /formularios` e atualiza o cache local no SQLite.
+   - Offline (ou em falha de rede/5xx), o payload é salvo na fila `sync_queue` do SQLite com ID `fila-<id>` e aparece imediatamente na Home como **Pendente**.
+   - Erros `4xx` (como `422` de validação) são mapeados por `formularioErrosMapper.ts` e exibidos diretamente na etapa correspondente do wizard.
+3. **Sincronização automática**:
+   - Ao autenticar, `SincronizacaoAutomatica` (em `App.tsx`) chama `iniciarSincronizacao()`, que registra o handler de `formularios` no `syncEngine` e ativa os gatilhos do `autoSync.ts` (ao iniciar logado, quando a rede volta a ficar online, quando o app volta ao primeiro plano e a cada 2 minutos).
+   - O `syncEngine` processa itens sequencialmente, interrompe a rodada se perder rede/sessão (`401`/`419`) e aplica backoff exponencial em falhas temporárias.
+
+---
+
+## 🗺️ Rotas da Aplicação (`src/App.tsx`)
+
+| Rota | Acesso | Página |
+|---|---|---|
+| `/` | Redireciona | Vai para `/home` se autenticado ou `/login` caso contrário |
+| `/login` | Pública (bloqueia se logado) | `Login` |
+| `/home` | Protegida | `Home` |
+| `/formulario-vistoria/:id?` | Protegida | `FormularioVistoria` (criação ou edição) |
+| `/visualizacao-vistoria/:id` | Protegida | `VisualizacaoVistoria` (detalhes e PDF) |

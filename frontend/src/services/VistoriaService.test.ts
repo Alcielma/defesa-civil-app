@@ -1,132 +1,136 @@
 import { vi } from 'vitest';
-import type { LocalSyncQueueRow, LocalVistoriaRow } from '../data';
-import { StatusVistoria } from '../domain/entities';
+import { StatusVistoria, Vistoria } from '@/domain/entities';
 
-// Banco local e API em memória, no lugar do SQLite e do fetch.
-const db = vi.hoisted(() => ({
-  vistorias: new Map<string, LocalVistoriaRow>(),
-  fila: new Map<string, LocalSyncQueueRow>(),
-  online: false,
-  seq: 0,
+const state = vi.hoisted(() => ({
+  online: true,
+  cacheLocal: [] as Array<{ id: string; payload: Record<string, unknown>; dirty: boolean; updatedAt: number }>,
+  enviados: [] as Vistoria[],
+  naFila: [] as Vistoria[],
 }));
-const api = vi.hoisted(() => ({ post: vi.fn(), put: vi.fn(), del: vi.fn() }));
+
+const substituirSincronizadas = vi.fn(async (rows: typeof state.cacheLocal) => {
+  state.cacheLocal = rows;
+});
 
 vi.mock('../data', () => ({
-  apiClient: api,
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'status' in e,
   localDb: {
     vistorias: async () => ({
-      put: async (v: LocalVistoriaRow) => db.vistorias.set(v.id, v),
-      delete: async (id: string) => db.vistorias.delete(id),
-      count: async () => db.vistorias.size,
-    }),
-    queue: async () => ({
-      push: async (v: Partial<LocalSyncQueueRow>) => {
-        const row = { ...v, id: `q${db.seq++}`, createdAt: db.seq, attempts: 0 } as LocalSyncQueueRow;
-        db.fila.set(row.id, row);
-        return row;
-      },
-      getByEntity: async (entity: string) => [...db.fila.values()].filter((i) => i.entity === entity),
-      update: async (id: string, patch: Partial<LocalSyncQueueRow>) =>
-        db.fila.set(id, { ...db.fila.get(id)!, ...patch }),
-      remove: async (id: string) => {
-        db.fila.delete(id);
-      },
+      getAll: async () => state.cacheLocal,
+      substituirSincronizadas,
     }),
   },
 }));
 
 vi.mock('../sync', () => ({
-  networkAdapter: { isOnline: () => db.online },
-  syncEngine: { sincronizarEmBreve: vi.fn() },
+  networkAdapter: { isOnline: () => state.online },
+  syncEngine: { pendentes: vi.fn(async () => 0), sincronizar: vi.fn() },
 }));
 
-const { vistoriaService, sincronizarItemVistoria } = await import('./VistoriaService');
+vi.mock('./FormularioService', () => ({
+  formularioService: {
+    listarEnviados: vi.fn(async () => state.enviados),
+    listarNaFila: vi.fn(async () => state.naFila),
+  },
+}));
 
-const rascunho = {
+const { vistoriaService } = await import('./VistoriaService');
+
+const criarVistoria = (overrides: Partial<Vistoria>): Vistoria => ({
+  id: '1',
   nomeSolicitante: 'Maria',
   endereco: 'Rua A',
   protocolo: 'P-1',
-  status: StatusVistoria.PENDENTE,
-};
-
-const respostaApi = (id: number, nome = 'Maria') => ({
-  id,
-  nome_solicitante: nome,
-  endereco: 'Rua A',
-  status: 'PENDENTE',
+  status: StatusVistoria.CONCLUIDA,
+  dataCriacao: new Date('2026-01-10T10:00:00Z'),
+  ...overrides,
 });
 
-const itensDaFila = () => [...db.fila.values()];
-
 beforeEach(() => {
-  db.vistorias.clear();
-  db.fila.clear();
-  db.online = false;
+  state.online = true;
+  state.cacheLocal = [];
+  state.enviados = [];
+  state.naFila = [];
   vi.clearAllMocks();
 });
 
-describe('vistoria criada offline', () => {
-  it('ao sincronizar, troca o id local pelo id do servidor (sem duplicar)', async () => {
-    const local = await vistoriaService.criar(rascunho);
-    expect(local.id).toMatch(/^local-/);
+describe('VistoriaService', () => {
+  it('quando online, lista enviados + fila ordenados do mais recente ao mais antigo e atualiza cache local', async () => {
+    state.enviados = [
+      criarVistoria({ id: '10', dataCriacao: new Date('2026-01-01T10:00:00Z') }),
+    ];
+    state.naFila = [
+      criarVistoria({
+        id: 'fila-1',
+        status: StatusVistoria.PENDENTE,
+        dataCriacao: new Date('2026-01-05T10:00:00Z'),
+      }),
+    ];
 
-    api.post.mockResolvedValue(respostaApi(42));
-    await sincronizarItemVistoria(itensDaFila()[0]);
+    const lista = await vistoriaService.listarTodas();
 
-    expect([...db.vistorias.keys()]).toEqual(['42']);
-    // O localId não vai para a API.
-    expect(api.post.mock.calls[0][1]).not.toHaveProperty('localId');
+    expect(lista.map((v) => v.id)).toEqual(['fila-1', '10']);
+    expect(substituirSincronizadas).toHaveBeenCalledTimes(1);
+    expect(state.cacheLocal).toHaveLength(1);
+    expect(state.cacheLocal[0].id).toBe('10');
   });
 
-  it('itens seguintes da fila passam a usar o id do servidor', async () => {
-    const local = await vistoriaService.criar(rascunho);
-    const [create] = itensDaFila();
-    // Simula um item antigo da fila que ainda aponta para o id local.
-    db.fila.set('legado', {
-      ...create,
-      id: 'legado',
-      operation: 'update',
-      payload: { id: local.id, nome_solicitante: 'Outra' },
-    });
+  it('quando offline, usa cache local filtrado pelo agente e soma itens da fila', async () => {
+    state.online = false;
+    state.cacheLocal = [
+      {
+        id: '1',
+        dirty: false,
+        updatedAt: 1,
+        payload: {
+          id: '1',
+          nomeSolicitante: 'Agente A',
+          endereco: 'Rua 1',
+          protocolo: 'P-1',
+          status: StatusVistoria.CONCLUIDA,
+          dataCriacao: '2026-01-02T10:00:00Z',
+          agenteResponsavelId: 'agente-1',
+        },
+      },
+      {
+        id: '2',
+        dirty: false,
+        updatedAt: 1,
+        payload: {
+          id: '2',
+          nomeSolicitante: 'Outro Agente',
+          endereco: 'Rua 2',
+          protocolo: 'P-2',
+          status: StatusVistoria.CONCLUIDA,
+          dataCriacao: '2026-01-03T10:00:00Z',
+          agenteResponsavelId: 'agente-2',
+        },
+      },
+    ];
+    state.naFila = [
+      criarVistoria({
+        id: 'fila-9',
+        status: StatusVistoria.PENDENTE,
+        dataCriacao: new Date('2026-01-04T10:00:00Z'),
+      }),
+    ];
 
-    api.post.mockResolvedValue(respostaApi(42));
-    await sincronizarItemVistoria(create);
+    const lista = await vistoriaService.listarTodas('agente-1');
 
-    expect(db.fila.get('legado')?.payload.id).toBe('42');
+    expect(lista.map((v) => v.id)).toEqual(['fila-9', '1']);
   });
 
-  it('editar antes de sincronizar altera o create pendente, sem PUT para id local', async () => {
-    db.online = true;
-    api.post.mockRejectedValue({ message: 'falhou', status: 0 });
-    const local = await vistoriaService.criar(rascunho);
+  it('contar retorna totais por status a partir de listarTodas', async () => {
+    state.enviados = [
+      criarVistoria({ id: '1', status: StatusVistoria.CONCLUIDA }),
+      criarVistoria({ id: '2', status: StatusVistoria.CONCLUIDA }),
+    ];
+    state.naFila = [
+      criarVistoria({ id: 'fila-1', status: StatusVistoria.PENDENTE }),
+    ];
 
-    await vistoriaService.atualizar({ ...local, nomeSolicitante: 'Maria Editada' });
+    const contagem = await vistoriaService.contar();
 
-    expect(api.put).not.toHaveBeenCalled();
-    expect(itensDaFila()).toHaveLength(1);
-    expect(itensDaFila()[0]).toMatchObject({
-      operation: 'create',
-      payload: { localId: local.id, nome_solicitante: 'Maria Editada' },
-    });
-  });
-
-  it('excluir antes de sincronizar só tira da fila, sem chamar a API', async () => {
-    const local = await vistoriaService.criar(rascunho);
-
-    await vistoriaService.excluir(local.id);
-
-    expect(itensDaFila()).toHaveLength(0);
-    expect(db.vistorias.size).toBe(0);
-    expect(api.del).not.toHaveBeenCalled();
-  });
-});
-
-describe('sincronizarItemVistoria', () => {
-  it('trata 404 na exclusão como sucesso', async () => {
-    api.del.mockRejectedValue({ message: 'Not found', status: 404 });
-    await expect(
-      sincronizarItemVistoria({ operation: 'delete', payload: { id: '7' } } as unknown as LocalSyncQueueRow)
-    ).resolves.toBeUndefined();
+    expect(contagem).toEqual({ pendentes: 1, concluidas: 2, total: 3 });
   });
 });

@@ -1,5 +1,5 @@
-import { StatusVistoria } from '../../domain/entities';
-import { FiltroStatus } from '../../domain/useCases';
+import { StatusVistoria } from '@/domain/entities';
+import { FiltroStatus } from '@/domain/useCases';
 import './FilterTabs.css';
 
 export interface FilterTabsProps {

@@ -4,10 +4,10 @@ import {
   OPCOES_DESTINO_AGUAS_SERVIDAS,
   OPCOES_DESTINO_ESGOTO,
   OPCOES_DESTINO_LIXO,
-} from '../../../domain/entities';
-import { CheckboxGroup, CheckboxOption, Input, ImageUpload } from '../../../components';
+} from '@/domain/entities';
+import { CheckboxGroup, CheckboxOption, Input, ImageUpload } from '@/components';
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa7.css';
+import './Etapas.css';
 
 export interface EtapaDestinosProps {
   dados: DadosDestinos;

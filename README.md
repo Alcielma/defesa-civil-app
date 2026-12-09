@@ -121,6 +121,13 @@ A aplicação permite registrar informações em campo sem depender de uma conex
 
 ---
 
+### 📂 Estrutura do Repositório e Documentação
+
+- [`frontend/`](frontend/README.md) — Aplicação mobile/web (React, TypeScript, Ionic, Capacitor, SQLite). Consulte o [README do Frontend](frontend/README.md) para variáveis de ambiente, arquitetura em camadas, modo offline-first e comandos de execução/testes.
+- [`backend/`](backend/README.md) — API REST em PHP / Laravel 13 com autenticação Sanctum e banco PostgreSQL.
+
+---
+
 ## ⚖️ Licença e Uso
 
 Este projeto é desenvolvido para atender às necessidades institucionais da **Defesa Civil de Garanhuns/PE**, em parceria com as instituições participantes.

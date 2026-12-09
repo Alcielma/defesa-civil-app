@@ -1,24 +1,26 @@
 import {
   DadosEstrutura,
+  OPCAO_ESTRUTURA_OUTRO,
   OPCAO_VEDACAO_OUTRO,
   OPCOES_ESTRUTURA,
   OPCOES_SITUACAO_PAREDE,
   OPCOES_VEDACAO,
-} from '../../../domain/entities';
+} from '@/domain/entities';
 import {
   CheckboxGroup,
   CheckboxOption,
   ImageUpload,
   Input,
-} from '../../../components';
+} from '@/components';
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa4.css';
+import './Etapas.css';
 
 export interface EtapaEstruturaProps {
   dados: DadosEstrutura;
   onChange: (dados: DadosEstrutura) => void;
   erros?: {
     estrutura?: string;
+    outraEstruturaEspecificacao?: string;
     vedacao?: string;
     outraVedacaoEspecificacao?: string;
     situacaoParede?: string;
@@ -31,7 +33,14 @@ const EtapaEstrutura = ({
   erros,
 }: EtapaEstruturaProps) => {
   const handleEstrutura = (opcao: string) => {
-    onChange({ ...dados, estrutura: toggleOpcao(dados.estrutura, opcao) });
+    const estrutura = toggleOpcao(dados.estrutura, opcao);
+    onChange({
+      ...dados,
+      estrutura,
+      outraEstruturaEspecificacao: estrutura.includes(OPCAO_ESTRUTURA_OUTRO)
+        ? dados.outraEstruturaEspecificacao
+        : '',
+    });
   };
 
   const handleVedacao = (opcao: string) => {
@@ -49,6 +58,7 @@ const EtapaEstrutura = ({
     onChange({ ...dados, situacaoParede: toggleOpcao(dados.situacaoParede, opcao) });
   };
 
+  const estruturaOutroSelecionado = dados.estrutura.includes(OPCAO_ESTRUTURA_OUTRO);
   const vedacaoOutroSelecionado = dados.vedacao.includes(OPCAO_VEDACAO_OUTRO);
 
   return (
@@ -75,6 +85,16 @@ const EtapaEstrutura = ({
             />
           ))}
         </CheckboxGroup>
+
+        {estruturaOutroSelecionado && (
+          <Input
+            label="Especifique o tipo de estrutura"
+            placeholder="Especifique, se necessário"
+            value={dados.outraEstruturaEspecificacao}
+            onChange={(e) => onChange({ ...dados, outraEstruturaEspecificacao: e.target.value })}
+            error={erros?.outraEstruturaEspecificacao}
+          />
+        )}
 
         <ImageUpload
           label="Imagem da estrutura"

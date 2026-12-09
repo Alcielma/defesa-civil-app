@@ -1,4 +1,4 @@
-import { env } from './env';
+import { env, getDevHeaders } from './env';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -51,9 +51,9 @@ const buildUrl = (path: string): string => {
 };
 
 const buildHeaders = (authenticated: boolean, json: boolean): HeadersInit => {
-  const headers: Record<string, string> = { 
+  const headers: Record<string, string> = {
     Accept: 'application/json',
-    'ngrok-skip-browser-warning': 'true' // Ignora a tela de aviso do ngrok para requisições de API
+    ...getDevHeaders(),
   };
   if (json) headers['Content-Type'] = 'application/json';
   const token = readToken();

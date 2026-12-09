@@ -4,15 +4,15 @@ import {
   OPCAO_REVESTIMENTO_OUTRO,
   OPCOES_COBERTURA,
   OPCOES_REVESTIMENTO,
-} from '../../../domain/entities';
+} from '@/domain/entities';
 import {
   CheckboxGroup,
   CheckboxOption,
   ImageUpload,
   Input,
-} from '../../../components';
+} from '@/components';
 import { toggleOpcao } from './toggleOpcao';
-import './Etapa5.css';
+import './Etapas.css';
 
 export interface EtapaRevestimentosProps {
   dados: DadosRevestimentos;

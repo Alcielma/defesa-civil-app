@@ -1,6 +1,6 @@
-import { DadosConclusao } from '../../../domain/entities';
-import { Input } from '../../../components';
-import './Etapa12.css';
+import { DadosConclusao } from '@/domain/entities';
+import { Input } from '@/components';
+import './Etapas.css';
 
 export interface EtapaConclusaoProps {
   dados: DadosConclusao;

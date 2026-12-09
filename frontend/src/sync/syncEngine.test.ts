@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { LocalSyncQueueRow } from '../data';
+import { LocalSyncQueueRow } from '@/data';
 import { calcularEspera, SyncEngine, SyncQueue } from './syncEngine';
 
 const AGORA = 1_000_000;

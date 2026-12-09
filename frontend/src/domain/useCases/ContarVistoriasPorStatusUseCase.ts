@@ -1,4 +1,4 @@
-import { ContagemVistorias, StatusVistoria, Vistoria } from '../entities';
+import { ContagemVistorias, StatusVistoria, Vistoria } from '@/domain/entities';
 
 /** Totais por status, usados nos contadores do topo da Home. */
 export const contarVistoriasPorStatus = (lista: Vistoria[]): ContagemVistorias =>
