@@ -250,34 +250,6 @@ const VisualizacaoVistoria = () => {
             </PdfSection>
           </div>
 
-          {/* Páginas de Registros Fotográficos (2 por página) */}
-          {paginasFotos.map((par, index) => (
-            <div key={`page-photo-${index}`} className="pdf-page A4">
-              <PdfHeader 
-                localidade={dados.identificacao.localidade}
-                setor={dados.identificacao.setor}
-                titular={dados.identificacao.titular}
-                endereco={dados.identificacao.endereco}
-                numero={dados.identificacao.numero}
-              />
-              
-              <PdfSection title={`REGISTROS FOTOGRÁFICOS - PARTE ${index + 1}`}>
-                <div className="pdf-photos-grid">
-                  {par.map((foto, fIdx) => (
-                    <div key={`foto-${index}-${fIdx}`} className="pdf-photo-item">
-                      <img 
-                        src={foto.url} 
-                        alt={foto.label} 
-                        className="pdf-photo-img" 
-                      />
-                      <span className="pdf-photo-label">{foto.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </PdfSection>
-            </div>
-          ))}
-
           {/* Página 2 (Agora Página Final) */}
           <div className="pdf-page A4">
             <PdfHeader 
@@ -308,6 +280,34 @@ const VisualizacaoVistoria = () => {
 
             <PdfFooter analistaTecnico={dados.conclusao.analistaTecnico} chefiaGerente={dados.conclusao.chefiaGerente} />
           </div>
+
+          {/* Páginas de Registros Fotográficos (2 por página) - Agora no FINAL */}
+          {paginasFotos.map((par, index) => (
+            <div key={`page-photo-${index}`} className="pdf-page A4">
+              <PdfHeader 
+                localidade={dados.identificacao.localidade}
+                setor={dados.identificacao.setor}
+                titular={dados.identificacao.titular}
+                endereco={dados.identificacao.endereco}
+                numero={dados.identificacao.numero}
+              />
+              
+              <PdfSection title={`REGISTROS FOTOGRÁFICOS - PARTE ${index + 1}`}>
+                <div className="pdf-photos-grid">
+                  {par.map((foto, fIdx) => (
+                    <div key={`foto-${index}-${fIdx}`} className="pdf-photo-item">
+                      <img 
+                        src={foto.url} 
+                        alt={foto.label} 
+                        className="pdf-photo-img" 
+                      />
+                      <span className="pdf-photo-label">{foto.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </PdfSection>
+            </div>
+          ))}
         </div>
 
         <div className="visualizacao-footer">
