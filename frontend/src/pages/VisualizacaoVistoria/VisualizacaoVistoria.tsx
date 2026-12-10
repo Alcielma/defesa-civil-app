@@ -81,10 +81,15 @@ const VisualizacaoVistoria = () => {
   // Coleta todas as imagens que possuem valor
   const fotos: { label: string; url: string }[] = [];
   
-  const adicionarSeExiste = (labelKey: string, url?: string) => {
-    if (url && url.trim()) {
-      fotos.push({ label: ROTULOS_IMAGENS_FORMULARIO[labelKey] || labelKey, url });
-    }
+  const adicionarSeExiste = (labelKey: string, valor?: string[] | string) => {
+    const lista = (Array.isArray(valor) ? valor : valor ? [valor] : [])
+      .map((u) => u.trim())
+      .filter(Boolean);
+    const rotuloBase = ROTULOS_IMAGENS_FORMULARIO[labelKey] || labelKey;
+    lista.forEach((url, idx) => {
+      const label = lista.length > 1 ? `${rotuloBase} (${idx + 1})` : rotuloBase;
+      fotos.push({ label, url });
+    });
   };
 
   adicionarSeExiste('imagemLocalizacao', dados.caracteristicasImovel.imagemLocalizacao);
