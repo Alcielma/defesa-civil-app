@@ -43,6 +43,23 @@ const ImagePlusIcon = () => (
   </svg>
 );
 
+const ZoomInIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" x2="16.65" y1="21" y2="16.65" />
+    <line x1="11" x2="11" y1="8" y2="14" />
+    <line x1="8" x2="14" y1="11" y2="11" />
+  </svg>
+);
+
+const ZoomOutIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" x2="16.65" y1="21" y2="16.65" />
+    <line x1="8" x2="14" y1="11" y2="11" />
+  </svg>
+);
+
 /** Abre a câmera (1 foto) ou a galeria (seleção múltipla) e devolve as mídias escolhidas. */
 const obterMidias = async (
   origem: OrigemImagem,
@@ -83,6 +100,8 @@ const ImageUpload = ({
   const [presentActionSheet] = useIonActionSheet();
   const [erroLeitura, setErroLeitura] = useState('');
   const [processando, setProcessando] = useState(false);
+  /** Índice da imagem expandida (exibida inteira, sem corte), ou `null`. */
+  const [expandida, setExpandida] = useState<number | null>(null);
 
   const imagens = Array.isArray(value) ? value.filter(Boolean) : value ? [value] : [];
   const limiteAtingido = maxImages !== undefined && imagens.length >= maxImages;
@@ -142,6 +161,13 @@ const ImageUpload = ({
   const removerImagem = (indice: number) => {
     if (bloqueado) return;
     onChange(imagens.filter((_, i) => i !== indice));
+    setExpandida((atual) =>
+      atual === null || atual === indice ? null : atual > indice ? atual - 1 : atual
+    );
+  };
+
+  const alternarExpansao = (indice: number) => {
+    setExpandida((atual) => (atual === indice ? null : indice));
   };
 
   const mensagemErro = error || erroLeitura;
@@ -175,8 +201,23 @@ const ImageUpload = ({
               }`}
           >
             {imagens.map((src, idx) => (
-              <div key={`${idx}-${src.slice(0, 32)}`} className="app-image-upload__item">
-                <img src={src} alt={`${label ?? 'Imagem'} ${idx + 1}`} />
+              <div
+                key={`${idx}-${src.slice(0, 32)}`}
+                className={`app-image-upload__item ${expandida === idx ? 'app-image-upload__item--expandida' : ''
+                  }`}
+              >
+                <div className="app-image-upload__imagem">
+                  <img src={src} alt={`${label ?? 'Imagem'} ${idx + 1}`} />
+                  <button
+                    type="button"
+                    className="app-image-upload__lupa"
+                    onClick={() => alternarExpansao(idx)}
+                    aria-label={expandida === idx ? `Reduzir foto ${idx + 1}` : `Ampliar foto ${idx + 1}`}
+                    aria-pressed={expandida === idx}
+                  >
+                    {expandida === idx ? <ZoomOutIcon /> : <ZoomInIcon />}
+                  </button>
+                </div>
                 <button
                   type="button"
                   className="app-image-upload__remover-item"
