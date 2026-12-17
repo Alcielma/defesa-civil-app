@@ -49,30 +49,35 @@ export const mapearBackendParaFormulario = (raw: unknown): FormularioVistoria =>
       return `${env.API_URL}/storage/${item}`;
     });
 
-  /** Pega a(s) URL(s) do backend ou o(s) base64 do payload offline (suporta string e string[]). */
+  /**
+   * Pega a(s) URL(s) da foto (suporta string e string[]).
+   * O caminho relativo de `fotos` vem primeiro: é montado com o `env.API_URL` que o app
+   * realmente acessa. O `fotos_urls` usa o APP_URL do backend (ex.: http://localhost:8000),
+   * que não abre no celular nem quando o host difere do configurado no frontend.
+   */
   const img = (campo: string, fallback?: string): string[] => {
-    const deUrls = normalizarValorImagem(urls[campo]);
-    if (deUrls.length > 0) return deUrls;
+    const deFotosRaw = resolverCaminhos(fotosRaw[campo]);
+    if (deFotosRaw.length > 0) return deFotosRaw;
 
     const noRoot = normalizarValorImagem(f[campo]).filter(
       (item) => item.startsWith('data:image/') || item.startsWith('http')
     );
     if (noRoot.length > 0) return noRoot;
 
-    const deFotosRaw = resolverCaminhos(fotosRaw[campo]);
-    if (deFotosRaw.length > 0) return deFotosRaw;
+    const deUrls = normalizarValorImagem(urls[campo]);
+    if (deUrls.length > 0) return deUrls;
 
     if (fallback) {
-      const deFallbackUrls = normalizarValorImagem(urls[fallback]);
-      if (deFallbackUrls.length > 0) return deFallbackUrls;
+      const deFallbackRaw = resolverCaminhos(fotosRaw[fallback]);
+      if (deFallbackRaw.length > 0) return deFallbackRaw;
 
       const noRootFallback = normalizarValorImagem(f[fallback]).filter(
         (item) => item.startsWith('data:image/') || item.startsWith('http')
       );
       if (noRootFallback.length > 0) return noRootFallback;
 
-      const deFallbackRaw = resolverCaminhos(fotosRaw[fallback]);
-      if (deFallbackRaw.length > 0) return deFallbackRaw;
+      const deFallbackUrls = normalizarValorImagem(urls[fallback]);
+      if (deFallbackUrls.length > 0) return deFallbackUrls;
     }
 
     return [];
@@ -177,7 +182,7 @@ export const mapearBackendParaFormulario = (raw: unknown): FormularioVistoria =>
     conclusao: {
       analistaTecnico: textoDe(f.analista_tecnico),
       chefiaGerente: textoDe(f.chefia_gerente),
-      data: textoDe(f.data_conclusao),
+      data: textoDe(f.data_conclusao).slice(0, 10),
     },
   };
 };
