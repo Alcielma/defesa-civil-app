@@ -82,6 +82,7 @@ abstract class FormularioRequest extends FormRequest
             'chefia_gerente'                       => 'nullable|string|max:255',
             'data_conclusao'                       => 'nullable|date',
 
+            'chave_envio'                          => 'nullable|uuid',
             'preenchido_em'                        => 'nullable|date',
             'pdf_path'                             => 'nullable|string',
             'fotos'                                => 'nullable',
