@@ -19,6 +19,7 @@ class FormularioFotosTest extends TestCase
     {
         parent::setUp();
 
+        Schema::dropIfExists('assinaturas');
         Schema::dropIfExists('formularios');
         Schema::dropIfExists('users');
 
@@ -35,6 +36,7 @@ class FormularioFotosTest extends TestCase
         Schema::create('formularios', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable();
+            $table->string('status', 30)->default('rascunho')->index();
             $table->string('localidade');
             $table->string('setor')->nullable();
             $table->string('titular');
@@ -90,7 +92,29 @@ class FormularioFotosTest extends TestCase
             $table->timestamp('preenchido_em')->nullable();
             $table->string('pdf_path')->nullable();
             $table->json('fotos')->nullable();
+            $table->string('codigo_verificador', 32)->nullable()->unique();
+            $table->string('hash_documento', 64)->nullable();
+            $table->timestamp('assinado_em')->nullable();
+            $table->foreignId('formulario_origem_id')->nullable();
             $table->timestamps();
+        });
+
+        Schema::create('assinaturas', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('formulario_id')->constrained('formularios')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->string('papel', 30);
+            $table->string('nome_assinante');
+            $table->string('matricula', 50)->nullable();
+            $table->string('cargo', 100)->nullable();
+            $table->string('hash_documento', 64);
+            $table->timestamp('assinado_em');
+            $table->decimal('latitude', 10, 7)->nullable();
+            $table->decimal('longitude', 10, 7)->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->string('dispositivo')->nullable();
+            $table->timestamps();
+            $table->unique(['formulario_id', 'papel']);
         });
     }
 

@@ -8,12 +8,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-/**
- * Rota de proxy para servir arquivos do storage com cabeçalhos CORS corretos.
- * Necessário para o `php artisan serve` (built-in PHP ignora .htaccess).
- */
 Route::get('/storage/{path}', function (string $path) {
-    // Bloqueia tentativas de path traversal
     if (str_contains($path, '..')) {
         abort(403);
     }
