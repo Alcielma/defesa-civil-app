@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ProtocoloService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,7 @@ class Formulario extends Model
 {
     protected $fillable = [
         'user_id',
+        'chave_envio',
 
         'localidade',
         'setor',
@@ -127,6 +129,17 @@ class Formulario extends Model
         'preenchido_em' => 'datetime',
         'data_conclusao' => 'date',
     ];
+
+    /**
+     * Toda vistoria nova ganha o protocolo oficial. Ele não está no
+     * `$fillable`: o app não consegue enviar nem alterar o número.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Formulario $formulario) {
+            $formulario->protocolo ??= app(ProtocoloService::class)->gerar();
+        });
+    }
 
     public function getPdfUrlAttribute(): ?string
     {
