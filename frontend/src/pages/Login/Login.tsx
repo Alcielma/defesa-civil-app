@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { IonContent, IonPage, useIonRouter } from '@ionic/react';
 import { Button, EmailIcon, Input, Loading, LockIcon, PhoneIcon } from '@/components';
 import { useAuthStore } from '@/store/useAuthStore';
-import { isApiError } from '@/data';
+import { mensagemErroLogin } from '@/services';
 import { validarEmail } from '@/utils/validation';
 import './Login.css';
 
@@ -50,17 +50,7 @@ const Login = () => {
       setErros({});
       await login({ email, senha });
     } catch (err) {
-      let mensagem = 'Falha ao entrar. Verifique suas credenciais.';
-      if (isApiError(err)) {
-        if (err.code === 'OFFLINE_SEM_CREDENCIAL') {
-          mensagem = 'Primeiro acesso: conecte-se à internet para validar seu login neste dispositivo.';
-        } else if (err.code === 'OFFLINE_SENHA_INVALIDA') {
-          mensagem = 'Senha incorreta.';
-        } else if (err.status === 0) {
-          mensagem = 'Não foi possível conectar. Verifique sua internet e tente novamente.';
-        }
-      }
-      setErros({ geral: mensagem });
+      setErros({ geral: mensagemErroLogin(err) });
     }
   };
 

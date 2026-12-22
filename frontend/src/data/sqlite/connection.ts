@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection, SQLiteDBConnection } from '@capacitor-community/sqlite';
 import { env } from '@/data/api/env';
+import { gerarUuid } from '@/utils/uuid';
+import { reportarErro } from '../monitoramento';
 import { runMigrations } from './migrations';
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);
@@ -39,16 +41,64 @@ const ensureWebStore = (): Promise<void> => {
   return webStorePromise;
 };
 
+/**
+ * Garante que existe uma senha de criptografia guardada pelo plugin no
+ * armazenamento seguro do sistema (Keystore/Keychain). A senha é aleatória,
+ * gerada uma vez por aparelho, e o app nunca precisa lê-la de volta.
+ */
+const garantirSegredo = async (): Promise<void> => {
+  if (!(await sqlite.isSecretStored()).result) {
+    await sqlite.setEncryptionSecret(`${gerarUuid()}${gerarUuid()}`);
+  }
+};
+
+/**
+ * Modo de abertura no aparelho:
+ * - `encryption`: banco antigo, ainda sem criptografia → é criptografado agora;
+ * - `secret`: banco já criptografado, ou banco novo (já nasce criptografado).
+ */
+const modoCriptografia = async (dbName: string): Promise<'encryption' | 'secret'> => {
+  const existe = (await sqlite.isDatabase(dbName)).result;
+  if (!existe) return 'secret';
+  const criptografado = (await sqlite.isDatabaseEncrypted(dbName)).result;
+  return criptografado ? 'secret' : 'encryption';
+};
+
+const conectar = async (dbName: string, criptografar: boolean): Promise<SQLiteDBConnection> => {
+  if ((await sqlite.isConnection(dbName, false)).result) {
+    await sqlite.closeConnection(dbName, false);
+  }
+  if (!criptografar) {
+    return sqlite.createConnection(dbName, false, 'no-encryption', env.STORAGE_DB_VERSION, false);
+  }
+  await garantirSegredo();
+  const modo = await modoCriptografia(dbName);
+  return sqlite.createConnection(dbName, true, modo, env.STORAGE_DB_VERSION, false);
+};
+
 const abrirConexao = async (): Promise<SQLiteDBConnection> => {
   await ensureWebStore();
 
   const dbName = env.STORAGE_DB_NAME;
-  const jaConectado = (await sqlite.isConnection(dbName, false)).result;
-  const db = jaConectado
-    ? await sqlite.retrieveConnection(dbName, false)
-    : await sqlite.createConnection(dbName, false, 'no-encryption', env.STORAGE_DB_VERSION, false);
+  // Criptografia só no aparelho: no navegador (dev) o polyfill não suporta.
+  const criptografar =
+    Capacitor.isNativePlatform() && (await sqlite.isInConfigEncryption()).result === true;
 
-  await db.open();
+  let db: SQLiteDBConnection;
+  try {
+    db = await conectar(dbName, criptografar);
+    await db.open();
+  } catch (erro) {
+    if (!criptografar) throw erro;
+    // Se a migração para o banco criptografado falhar, o app continua com o
+    // banco como estava (os dados offline do agente valem mais que travar o
+    // app). Na próxima abertura tenta criptografar de novo.
+    console.error('Falha ao abrir o banco criptografado; abrindo sem criptografia.', erro);
+    reportarErro(erro, { etapa: 'sqlite-criptografia' });
+    db = await conectar(dbName, false);
+    await db.open();
+  }
+
   await runMigrations(db);
   return db;
 };
