@@ -4,11 +4,13 @@ import {
   StatusVistoria,
   Vistoria,
 } from '@/domain/entities';
-import { env } from '@/data';
+import { env, ehFotoLocal } from '@/data';
 
 export type FormularioBackendShape = {
   id?: number | string;
   user_id?: number | string | null;
+  /** Número oficial gerado pelo servidor (ex: `2026/00042`). */
+  protocolo?: string | null;
   titular?: string;
   endereco?: string;
   numero?: string | null;
@@ -43,9 +45,13 @@ export const mapearBackendParaFormulario = (raw: unknown): FormularioVistoria =>
       .map((item) => item.trim());
   };
 
+  /** Foto que já pode ser exibida: arquivo local, base64 ou URL completa. */
+  const ehFotoUtilizavel = (item: string): boolean =>
+    ehFotoLocal(item) || item.startsWith('data:image/') || item.startsWith('http');
+
   const resolverCaminhos = (valor: unknown): string[] =>
     normalizarValorImagem(valor).map((item) => {
-      if (item.startsWith('data:image/') || item.startsWith('http')) return item;
+      if (ehFotoUtilizavel(item)) return item;
       return `${env.API_URL}/storage/${item}`;
     });
 
@@ -59,9 +65,7 @@ export const mapearBackendParaFormulario = (raw: unknown): FormularioVistoria =>
     const deFotosRaw = resolverCaminhos(fotosRaw[campo]);
     if (deFotosRaw.length > 0) return deFotosRaw;
 
-    const noRoot = normalizarValorImagem(f[campo]).filter(
-      (item) => item.startsWith('data:image/') || item.startsWith('http')
-    );
+    const noRoot = normalizarValorImagem(f[campo]).filter(ehFotoUtilizavel);
     if (noRoot.length > 0) return noRoot;
 
     const deUrls = normalizarValorImagem(urls[campo]);
@@ -71,9 +75,7 @@ export const mapearBackendParaFormulario = (raw: unknown): FormularioVistoria =>
       const deFallbackRaw = resolverCaminhos(fotosRaw[fallback]);
       if (deFallbackRaw.length > 0) return deFallbackRaw;
 
-      const noRootFallback = normalizarValorImagem(f[fallback]).filter(
-        (item) => item.startsWith('data:image/') || item.startsWith('http')
-      );
+      const noRootFallback = normalizarValorImagem(f[fallback]).filter(ehFotoUtilizavel);
       if (noRootFallback.length > 0) return noRootFallback;
 
       const deFallbackUrls = normalizarValorImagem(urls[fallback]);
@@ -208,7 +210,8 @@ export const mapearFormularioParaVistoria = (
     id: opcoes.id,
     nomeSolicitante: textoDe(f.titular) || 'Titular não informado',
     endereco: montarEndereco(f),
-    protocolo: opcoes.protocolo ?? `${data.getFullYear()}/${opcoes.id}`,
+    // O número oficial vem do servidor; o app não inventa um (vazio = ainda sem número).
+    protocolo: opcoes.protocolo ?? textoDe(f.protocolo),
     status: opcoes.status,
     dataCriacao: data,
     agenteResponsavelId: f.user_id != null ? String(f.user_id) : undefined,

@@ -6,6 +6,7 @@ import { BackIcon, CloseIcon, NextIcon } from '@/components/icons/FormIcons';
 import { FormularioVistoria as FormularioVistoriaEntity } from '@/domain/entities';
 import { ErrosEtapa } from '@/domain/useCases';
 import { useFormularioWizard } from '@/hooks/useFormularioWizard';
+import { useAuthStore } from '@/store';
 import EtapaIdentificacao from './etapas/Etapa1';
 import EtapaCaracteristicasImovel from './etapas/Etapa2';
 import EtapaPadraoConstrutivo from './etapas/Etapa3';
@@ -65,6 +66,7 @@ const ETAPAS_RENDERERS: Record<number, (ctx: EtapaRenderCtx) => ReactNode> = {
 const FormularioVistoria = () => {
   const { id } = useParams<{ id: string }>();
   const contentRef = useRef<HTMLIonContentElement>(null);
+  const { usuario } = useAuthStore();
 
   const {
     etapaAtual,
@@ -83,7 +85,7 @@ const FormularioVistoria = () => {
     atualizarSecao,
     handleVisualizarDocumento,
     handleVoltarHomeConcluido,
-  } = useFormularioWizard(id, contentRef);
+  } = useFormularioWizard(id, contentRef, usuario?.id);
 
   const renderEtapa = () =>
     ETAPAS_RENDERERS[etapaAtual]?.({ dadosFormulario, atualizarSecao, erros }) ?? null;

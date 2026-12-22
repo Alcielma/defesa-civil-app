@@ -1,22 +1,37 @@
-import { RefObject, useCallback, useEffect, useMemo, useState } from 'react';
+import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIonRouter, useIonToast } from '@ionic/react';
+import { App } from '@capacitor/app';
 import {
   ETAPAS_FORMULARIO,
   FormularioVistoria as FormularioVistoriaEntity,
   FORMULARIO_INICIAL_VAZIO,
 } from '@/domain/entities';
 import { ErrosEtapa, primeiraEtapaComErro, validarEtapa } from '@/domain/useCases';
-import { isApiError } from '@/data';
-import { formularioService, mapearErrosBackend } from '@/services';
+import { isApiError, mensagemParaAgente, reportarErro } from '@/data';
+import {
+  envioFormularioService,
+  formularioService,
+  mapearErrosBackend,
+  rascunhoService,
+} from '@/services';
+
+/** Espera entre a última alteração e o salvamento do rascunho. */
+const ATRASO_RASCUNHO_MS = 600;
 
 /**
  * Gerencia o estado e a navegação em etapas do formulário de vistoria:
- * carregamento para edição, validação por etapa, envio online/offline e
- * mapeamento de erros 422 do backend.
+ * carregamento para edição, rascunho automático, validação por etapa, envio
+ * online/offline e mapeamento de erros 422 do backend.
+ *
+ * Rascunho: tudo o que o agente preenche é salvo no aparelho enquanto ele
+ * digita e no instante em que o app vai para segundo plano (abrir a câmera
+ * faz isso, e o Android pode encerrar o app nessa hora). Ao reabrir o mesmo
+ * formulário, ele continua de onde parou.
  */
 export const useFormularioWizard = (
   id: string | undefined,
-  contentRef: RefObject<HTMLIonContentElement | null>
+  contentRef: RefObject<HTMLIonContentElement | null>,
+  agenteId: string | undefined
 ) => {
   const router = useIonRouter();
   const [presentToast] = useIonToast();
@@ -26,7 +41,8 @@ export const useFormularioWizard = (
   );
   const [erros, setErros] = useState<ErrosEtapa>({});
   const [isSalvando, setIsSalvando] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  // Começa carregando: antes de mostrar o formulário verifica se há rascunho.
+  const [isLoading, setIsLoading] = useState(true);
   const [showConcluido, setShowConcluido] = useState(false);
   const [idVistoriaCriada, setIdVistoriaCriada] = useState<string | null>(null);
 
@@ -36,10 +52,47 @@ export const useFormularioWizard = (
     [presentToast]
   );
 
+  const vistoriaId = id ?? null;
+  /** Só salva rascunho depois que o agente alterou algo (abrir e fechar não cria rascunho). */
+  const alteradoRef = useRef(false);
+  /** Depois do envio, o rascunho já foi descartado e não pode ser recriado. */
+  const finalizadoRef = useRef(false);
+  const estadoRef = useRef({ dados: dadosFormulario, etapa: etapaAtual });
+  estadoRef.current = { dados: dadosFormulario, etapa: etapaAtual };
+
+  const salvarRascunho = useCallback(async () => {
+    if (!agenteId || !alteradoRef.current || finalizadoRef.current) return;
+    const { dados, etapa } = estadoRef.current;
+    try {
+      await rascunhoService.salvar(agenteId, vistoriaId, etapa, dados);
+    } catch (e) {
+      console.warn('Não foi possível salvar o rascunho do formulário.', e);
+      reportarErro(e, { etapa: 'salvar-rascunho' });
+    }
+  }, [agenteId, vistoriaId]);
+
   const carregarDados = useCallback(async () => {
-    if (!id) return;
+    if (!agenteId) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
+      const rascunho = await rascunhoService.obter(agenteId, vistoriaId).catch((e) => {
+        console.warn('Não foi possível ler o rascunho do formulário.', e);
+        reportarErro(e, { etapa: 'ler-rascunho' });
+        return null;
+      });
+      if (rascunho) {
+        setDadosFormulario(rascunho.formulario);
+        setEtapaAtual(Math.min(Math.max(1, rascunho.etapa), ETAPAS_FORMULARIO.length));
+        if (id) setIdVistoriaCriada(id);
+        alteradoRef.current = true;
+        avisar('Rascunho restaurado: continue de onde parou.', 'success');
+        return;
+      }
+      if (!id) return;
+
       const form = await formularioService.obterPorVistoriaId(id);
       if (form) {
         setDadosFormulario(form);
@@ -53,11 +106,30 @@ export const useFormularioWizard = (
     } finally {
       setIsLoading(false);
     }
-  }, [id, avisar]);
+  }, [id, vistoriaId, agenteId, avisar]);
 
   useEffect(() => {
     carregarDados();
   }, [carregarDados]);
+
+  // Salva o rascunho logo depois de cada alteração (dados ou etapa).
+  useEffect(() => {
+    if (!alteradoRef.current) return;
+    const timer = setTimeout(() => void salvarRascunho(), ATRASO_RASCUNHO_MS);
+    return () => clearTimeout(timer);
+  }, [dadosFormulario, etapaAtual, salvarRascunho]);
+
+  // Salva na hora em que o app vai para segundo plano (câmera, ligação...) e
+  // ao sair da tela, sem esperar o atraso acima.
+  useEffect(() => {
+    const listener = App.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) void salvarRascunho();
+    }).catch(() => null);
+    return () => {
+      void listener.then((h) => h?.remove());
+      void salvarRascunho();
+    };
+  }, [salvarRascunho]);
 
   const totalEtapas = useMemo(() => ETAPAS_FORMULARIO.length, []);
   const infoEtapaAtual = useMemo(
@@ -68,6 +140,10 @@ export const useFormularioWizard = (
   const estaNaUltimaEtapa = etapaAtual === totalEtapas;
 
   const handleFechar = () => {
+    if (alteradoRef.current && !finalizadoRef.current) {
+      void salvarRascunho();
+      avisar('Vistoria guardada como rascunho. Continue pela tela inicial.', 'success');
+    }
     router.push('/home', 'root', 'replace');
   };
 
@@ -96,16 +172,26 @@ export const useFormularioWizard = (
 
     setIsSalvando(true);
     try {
-      const { enviado, id: idRetornado } = await formularioService.enviar(
+      const { enviado, id: idRetornado, motivoFila } = await envioFormularioService.enviar(
         dadosFormulario,
-        idVistoriaCriada
+        idVistoriaCriada,
+        agenteId
       );
-      avisar(
-        enviado
-          ? 'Formulário enviado com sucesso!'
-          : 'Sem conexão: o formulário foi salvo e será enviado quando houver internet.',
-        enviado ? 'success' : 'warning'
-      );
+
+      // Os dados já estão no servidor ou na fila: o rascunho não é mais necessário.
+      finalizadoRef.current = true;
+      if (agenteId) {
+        void rascunhoService.descartar(agenteId, vistoriaId).catch((e) =>
+          console.warn('Não foi possível apagar o rascunho enviado.', e)
+        );
+      }
+      if (enviado) {
+        avisar('Formulário enviado com sucesso!', 'success');
+      } else if (motivoFila === 'falha-servidor') {
+        avisar('O servidor não conseguiu salvar agora. A vistoria ficou guardada e será reenviada automaticamente.', 'warning');
+      } else {
+        avisar('Sem conexão: o formulário foi salvo e será enviado quando houver internet.', 'warning');
+      }
 
       if (idRetornado) {
         setIdVistoriaCriada(idRetornado);
@@ -119,7 +205,8 @@ export const useFormularioWizard = (
         irParaEtapaComErros(errosBackend.etapa, errosBackend.erros);
         avisar('O servidor recusou alguns campos. Verifique os campos destacados.', 'danger');
       } else {
-        avisar(isApiError(e) ? e.message : 'Não foi possível enviar o formulário.', 'danger');
+        console.warn('Falha ao enviar o formulário.', e);
+        avisar(isApiError(e) ? mensagemParaAgente(e) : 'Não foi possível enviar o formulário.', 'danger');
       }
     } finally {
       setIsSalvando(false);
@@ -147,6 +234,7 @@ export const useFormularioWizard = (
   const atualizarSecao =
     <K extends keyof FormularioVistoriaEntity>(secao: K) =>
       (novos: FormularioVistoriaEntity[K]) => {
+        alteradoRef.current = true;
         setDadosFormulario((anterior) => ({ ...anterior, [secao]: novos }));
         if (Object.keys(erros).length > 0) {
           setErros({});

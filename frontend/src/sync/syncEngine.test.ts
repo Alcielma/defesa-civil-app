@@ -22,6 +22,7 @@ const criarFila = (itens: LocalSyncQueueRow[]) => {
   const fila: SyncQueue = {
     getProntos: async (agora) =>
       [...linhas.values()].filter((i) => i.status === 'pendente' && i.nextAttemptAt <= agora),
+    getAllOrdered: async () => [...linhas.values()],
     update: async (id, patch) => linhas.set(id, { ...linhas.get(id)!, ...patch }),
     remove: async (id) => {
       linhas.delete(id);
@@ -62,7 +63,11 @@ describe('SyncEngine', () => {
 
     await motor.sincronizar();
 
-    expect(linhas.get('a')).toMatchObject({ status: 'erro', attempts: 1, lastError: 'HTTP 422' });
+    expect(linhas.get('a')).toMatchObject({
+      status: 'erro',
+      attempts: 1,
+      lastError: 'O servidor recusou alguns campos. Abra a vistoria e confira os dados.',
+    });
     expect(await motor.pendentes()).toBe(0);
   });
 
@@ -81,6 +86,17 @@ describe('SyncEngine', () => {
     });
   });
 
+  it('o card nunca recebe o erro técnico do servidor (ex: SQL)', async () => {
+    const { motor, linhas } = criarMotor([item('a')]);
+    motor.registrar('formularios', async () => {
+      throw { message: 'SQLSTATE[42P01]: Undefined table: relation "x" does not exist', status: 500 };
+    });
+
+    await motor.sincronizar();
+
+    expect(linhas.get('a')?.lastError).toBe('O servidor está com um problema no momento.');
+  });
+
   it('não reenvia itens que ainda estão esperando', async () => {
     const { motor } = criarMotor([item('a', 'formularios', { nextAttemptAt: AGORA + 1 })]);
     const handler = vi.fn();
@@ -89,6 +105,20 @@ describe('SyncEngine', () => {
     await motor.sincronizar();
 
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('manual (pedido do usuário): envia também os que estão esperando e os recusados antes', async () => {
+    const { motor, linhas } = criarMotor([
+      item('esperando', 'formularios', { nextAttemptAt: AGORA + 60 * 60_000 }),
+      item('recusado', 'formularios', { status: 'erro', attempts: 3 }),
+    ]);
+    const handler = vi.fn();
+    motor.registrar('formularios', handler);
+
+    await motor.sincronizar({ manual: true });
+
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(linhas.size).toBe(0);
   });
 
   it.each([
@@ -117,10 +147,55 @@ describe('SyncEngine', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('marca como erro um item de entidade sem handler', async () => {
-    const { motor, linhas } = criarMotor([item('a', 'desconhecida')]);
+  it('só envia as vistorias do agente logado (e as antigas, sem dono)', async () => {
+    const { motor, linhas } = criarMotor([
+      item('minha', 'formularios', { userId: '1' }),
+      item('de-outro-agente', 'formularios', { userId: '2' }),
+      item('antiga-sem-dono'),
+    ]);
+    const enviados: string[] = [];
+    motor.registrar('formularios', async (i) => {
+      enviados.push(i.id);
+    });
+    motor.definirUsuario('1');
+
+    await motor.sincronizar({ manual: true });
+
+    expect(enviados).toEqual(['minha', 'antiga-sem-dono']);
+    expect([...linhas.keys()]).toEqual(['de-outro-agente']);
+  });
+
+  it('sem agente logado, não envia vistoria que tem dono', async () => {
+    const { motor } = criarMotor([item('a', 'formularios', { userId: '1' })]);
+    const handler = vi.fn();
+    motor.registrar('formularios', handler);
+    motor.definirUsuario(null);
+
     await motor.sincronizar();
-    expect(linhas.get('a')?.status).toBe('erro');
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('sem handler registrado, para a rodada SEM marcar a vistoria como erro', async () => {
+    const { motor, linhas } = criarMotor([item('a', 'desconhecida')]);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const resultado = await motor.sincronizar();
+
+    expect(resultado.interrompidoPor).toBe('sem-handler');
+    expect(linhas.get('a')).toMatchObject({ status: 'pendente', attempts: 0 });
+  });
+
+  it('exceção do próprio app (não é resposta da API) reenvia depois, não descarta', async () => {
+    const { motor, linhas } = criarMotor([item('a')]);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    motor.registrar('formularios', async () => {
+      throw new Error('falha ao ler a foto');
+    });
+
+    await motor.sincronizar();
+
+    expect(linhas.get('a')).toMatchObject({ status: 'pendente', attempts: 1 });
   });
 
   it('não roda duas rodadas ao mesmo tempo', async () => {

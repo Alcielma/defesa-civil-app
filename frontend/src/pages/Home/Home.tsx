@@ -7,6 +7,7 @@ import {
   Loading,
   LogoutIcon,
   PlusIcon,
+  RascunhoCard,
   SearchBar,
   StatsBadge,
   SyncIcon,
@@ -14,8 +15,9 @@ import {
   VistoriaCard,
 } from '@/components';
 import { useAuthStore } from '@/store/useAuthStore';
-import { Vistoria } from '@/domain/entities';
+import { ETAPAS_FORMULARIO, Vistoria } from '@/domain/entities';
 import { useVistoriasHome } from '@/hooks';
+import { Rascunho } from '@/services';
 import './Home.css';
 
 const Home = () => {
@@ -32,8 +34,24 @@ const Home = () => {
     setFiltro,
     atualizar,
     isAtualizando,
+    rascunhos,
+    descartarRascunho,
   } = useVistoriasHome(usuario?.id);
   const [modalLogoutAberto, setModalLogoutAberto] = useState(false);
+  const [rascunhoParaDescartar, setRascunhoParaDescartar] = useState<Rascunho | null>(null);
+
+  // Vistorias na fila ou em rascunho só voltam a ser enviadas/continuadas
+  // quando ESTE agente entrar de novo neste aparelho.
+  const naoEnviadas = contagem.pendentes + rascunhos.length;
+  const avisoNaoEnviadas =
+    naoEnviadas === 0
+      ? ''
+      : naoEnviadas === 1
+        ? ' Atenção: há 1 vistoria não enviada neste aparelho. Ela fica guardada e continua quando você entrar de novo.'
+        : ` Atenção: há ${naoEnviadas} vistorias não enviadas neste aparelho. Elas ficam guardadas e continuam quando você entrar de novo.`;
+  const mensagemLogout =
+    'Você será redirecionado para a tela de login e precisará informar suas credenciais novamente para acessar o sistema.' +
+    avisoNaoEnviadas;
 
   const handleLogout = async () => {
     setModalLogoutAberto(false);
@@ -55,6 +73,17 @@ const Home = () => {
 
   const handleVerDetalhes = (v: Vistoria) => {
     router.push(`/visualizacao-vistoria/${v.id}`, 'forward', 'push');
+  };
+
+  const handleContinuarRascunho = (r: Rascunho) => {
+    const rota = r.vistoriaId ? `/formulario-vistoria/${r.vistoriaId}` : '/formulario-vistoria';
+    router.push(rota, 'forward', 'push');
+  };
+
+  const handleConfirmarDescarte = async () => {
+    if (!rascunhoParaDescartar) return;
+    await descartarRascunho(rascunhoParaDescartar.vistoriaId);
+    setRascunhoParaDescartar(null);
   };
 
   return (
@@ -97,6 +126,19 @@ const Home = () => {
         </section>
 
         <section className="home-lista">
+          {rascunhos.map((r) => (
+            <RascunhoCard
+              key={r.vistoriaId ?? 'novo'}
+              titular={r.formulario.identificacao.titular}
+              etapa={r.etapa}
+              totalEtapas={ETAPAS_FORMULARIO.length}
+              atualizadoEm={r.atualizadoEm}
+              editando={r.vistoriaId !== null}
+              onContinuar={() => handleContinuarRascunho(r)}
+              onDescartar={() => setRascunhoParaDescartar(r)}
+            />
+          ))}
+
           <SearchBar
             value={busca}
             onChange={setBusca}
@@ -153,13 +195,24 @@ const Home = () => {
         <ConfirmModal
           isOpen={modalLogoutAberto}
           title="Deseja realmente sair?"
-          message="Você será redirecionado para a tela de login e precisará informar suas credenciais novamente para acessar o sistema."
+          message={mensagemLogout}
           confirmLabel="Sair"
           cancelLabel="Cancelar"
           confirmVariant="danger"
           onConfirm={handleLogout}
           onCancel={handleFecharModalLogout}
           isLoading={isLoggingOut}
+        />
+
+        <ConfirmModal
+          isOpen={rascunhoParaDescartar !== null}
+          title="Descartar vistoria não concluída?"
+          message="Tudo o que foi preenchido e ainda não foi enviado será perdido."
+          confirmLabel="Descartar"
+          cancelLabel="Manter"
+          confirmVariant="danger"
+          onConfirm={handleConfirmarDescarte}
+          onCancel={() => setRascunhoParaDescartar(null)}
         />
       </IonContent>
     </IonPage>

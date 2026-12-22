@@ -6,9 +6,9 @@ import {
   contarVistoriasPorStatus,
   filtrarVistoriasPorStatus,
   FiltroStatus,
-  ListarVistoriasUseCase,
+  listarVistorias,
 } from '@/domain/useCases';
-import { vistoriaService } from '@/services';
+import { Rascunho, rascunhoService, vistoriaService } from '@/services';
 import { syncEngine } from '@/sync';
 
 /**
@@ -16,8 +16,6 @@ import { syncEngine } from '@/sync';
  * de sincronização) da lista de vistorias na tela Home.
  */
 export const useVistoriasHome = (agenteId: string | undefined) => {
-  const listarUseCase = useMemo(() => new ListarVistoriasUseCase(vistoriaService), []);
-
   const [todasVistorias, setTodasVistorias] = useState<Vistoria[]>([]);
   const [contagem, setContagem] = useState<ContagemVistorias>({
     pendentes: 0,
@@ -28,30 +26,40 @@ export const useVistoriasHome = (agenteId: string | undefined) => {
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroStatus>('TODOS');
   const [isAtualizando, setIsAtualizando] = useState(false);
+  /** Formulários que ficaram pela metade (salvos automaticamente no aparelho). */
+  const [rascunhos, setRascunhos] = useState<Rascunho[]>([]);
 
   /** `silencioso`: atualiza sem mostrar o loading de tela inteira. */
   const carregarDados = useCallback(async (silencioso = false) => {
     if (!agenteId) return;
     if (!silencioso) setIsLoading(true);
     try {
-      const lista = await listarUseCase.executar(agenteId);
+      const [lista, rascunhosDoAgente] = await Promise.all([
+        listarVistorias(vistoriaService, agenteId),
+        rascunhoService.listar(agenteId).catch((e) => {
+          console.warn('Não foi possível ler os rascunhos.', e);
+          return [];
+        }),
+      ]);
       setTodasVistorias(lista);
       setContagem(contarVistoriasPorStatus(lista));
+      setRascunhos(rascunhosDoAgente);
     } catch (e) {
       console.warn('Não foi possível carregar as vistorias.', e);
     } finally {
       if (!silencioso) setIsLoading(false);
     }
-  }, [listarUseCase, agenteId]);
+  }, [agenteId]);
 
   /**
-   * Atualização manual (botão da Home): envia o que estiver na fila offline
-   * e recarrega a lista sem esconder os cards.
+   * Atualização manual (botão da Home): envia TUDO o que estiver na fila
+   * offline — inclusive o que estava esperando a próxima tentativa ou tinha
+   * sido recusado — e recarrega a lista sem esconder os cards.
    */
   const atualizar = useCallback(async () => {
     setIsAtualizando(true);
     try {
-      await syncEngine.sincronizar().catch((e) =>
+      await syncEngine.sincronizar({ manual: true }).catch((e) =>
         console.warn('Falha ao sincronizar a fila offline.', e)
       );
       await carregarDados(true);
@@ -59,6 +67,15 @@ export const useVistoriasHome = (agenteId: string | undefined) => {
       setIsAtualizando(false);
     }
   }, [carregarDados]);
+
+  const descartarRascunho = useCallback(
+    async (vistoriaId: string | null) => {
+      if (!agenteId) return;
+      await rascunhoService.descartar(agenteId, vistoriaId);
+      setRascunhos((atuais) => atuais.filter((r) => r.vistoriaId !== vistoriaId));
+    },
+    [agenteId]
+  );
 
   useEffect(() => {
     if (agenteId) {
@@ -93,6 +110,8 @@ export const useVistoriasHome = (agenteId: string | undefined) => {
     setFiltro,
     atualizar,
     isAtualizando,
+    rascunhos,
+    descartarRascunho,
   };
 };
 

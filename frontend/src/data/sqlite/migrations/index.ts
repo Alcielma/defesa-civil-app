@@ -3,6 +3,8 @@ import { Migration, migration001Initial } from './001_initial';
 import { migration002AuthOffline } from './002_auth_offline';
 import { migration003SyncQueueStatus } from './003_sync_queue_status';
 import { migration004FormulariosCache } from './004_formularios_cache';
+import { migration005RemoverCacheVistorias } from './005_remover_cache_vistorias';
+import { migration006DonoFilaERascunhos } from './006_dono_fila_e_rascunhos';
 
 export type { Migration };
 export {
@@ -10,6 +12,8 @@ export {
   migration002AuthOffline,
   migration003SyncQueueStatus,
   migration004FormulariosCache,
+  migration005RemoverCacheVistorias,
+  migration006DonoFilaERascunhos,
 };
 
 /**
@@ -22,6 +26,8 @@ export const MIGRATIONS: Migration[] = [
   migration002AuthOffline,
   migration003SyncQueueStatus,
   migration004FormulariosCache,
+  migration005RemoverCacheVistorias,
+  migration006DonoFilaERascunhos,
 ];
 
 const SCHEMA_VERSION_KEY = 'schema_version';
