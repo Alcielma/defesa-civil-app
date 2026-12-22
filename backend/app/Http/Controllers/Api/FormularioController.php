@@ -25,6 +25,7 @@ class FormularioController extends Controller
     {
         $dados = $request->dadosFormulario();
         $dados['user_id'] = $request->user()->id;
+        $dados['status'] = Formulario::STATUS_RASCUNHO;
 
         // Reenvio do mesmo formulário (ex: resposta perdida por timeout e
         // reenviada pela fila offline do app): devolve o que já foi salvo.
@@ -57,7 +58,7 @@ class FormularioController extends Controller
 
         return response()->json([
             'message'    => 'Formulário recebido e salvo com sucesso!',
-            'formulario' => $formulario->fresh(),
+            'formulario' => $formulario->fresh(['assinaturas']),
         ], 201);
     }
 
@@ -65,7 +66,8 @@ class FormularioController extends Controller
     {
         Log::info('Buscando formulários para usuário: ' . $request->user()->id);
 
-        $formularios = Formulario::doUsuario($request->user()->id)
+        $formularios = Formulario::with('assinaturas')
+            ->doUsuario($request->user()->id)
             ->latest()
             ->get();
 
@@ -74,14 +76,27 @@ class FormularioController extends Controller
 
     public function show(Request $request, $id)
     {
-        return response()->json(['data' => $this->buscarDoUsuario($request, $id)]);
+        $formulario = Formulario::with('assinaturas')
+            ->doUsuario($request->user()->id)
+            ->findOrFail($id);
+
+        return response()->json(['data' => $formulario]);
     }
 
     public function update(UpdateFormularioRequest $request, $id)
     {
         $formulario = $this->buscarDoUsuario($request, $id);
+
         // A chave de envio identifica a criação; não muda em edições.
         $formulario->update(Arr::except($request->dadosFormulario(), ['chave_envio']));
+
+        if ($formulario->esta_assinado) {
+            return response()->json([
+                'message' => 'Vistoria assinada não pode ser alterada. Utilize a retificação para criar uma nova versão.',
+            ], 403);
+        }
+
+        $formulario->update($request->dadosFormulario());
 
         $fotos = $this->fotoService->sincronizarDaRequisicao(
             $request,
@@ -92,13 +107,19 @@ class FormularioController extends Controller
 
         return response()->json([
             'message'    => 'Formulário atualizado com sucesso!',
-            'formulario' => $formulario->fresh(),
+            'formulario' => $formulario->fresh(['assinaturas']),
         ]);
     }
 
     public function destroy(Request $request, $id)
     {
         $formulario = $this->buscarDoUsuario($request, $id);
+
+        if ($formulario->esta_assinado) {
+            return response()->json([
+                'message' => 'Vistoria assinada não pode ser excluída para preservar a trilha de auditoria.',
+            ], 403);
+        }
 
         $this->pdfService->remover($formulario, limparColuna: false);
         $this->fotoService->removerTodas($formulario);
@@ -148,6 +169,13 @@ class FormularioController extends Controller
     public function deletePdf(Request $request, $id)
     {
         $formulario = $this->buscarDoUsuario($request, $id);
+
+        if ($formulario->esta_assinado) {
+            return response()->json([
+                'message' => 'Não é possível excluir o PDF de uma vistoria já assinada.',
+            ], 403);
+        }
+
         $this->pdfService->remover($formulario);
 
         return response()->json(['message' => 'PDF excluído com sucesso!']);
@@ -156,6 +184,13 @@ class FormularioController extends Controller
     public function uploadFotos(Request $request, $id)
     {
         $formulario = $this->buscarDoUsuario($request, $id);
+
+        if ($formulario->esta_assinado) {
+            return response()->json([
+                'message' => 'Não é possível alterar fotos de uma vistoria já assinada.',
+            ], 403);
+        }
+
         $append = $request->boolean('append');
 
         $fotosAtualizadas = $this->fotoService->sincronizarDaRequisicao(
@@ -178,6 +213,13 @@ class FormularioController extends Controller
     public function deleteFoto(Request $request, $id, $campo)
     {
         $formulario = $this->buscarDoUsuario($request, $id);
+
+        if ($formulario->esta_assinado) {
+            return response()->json([
+                'message' => 'Não é possível remover fotos de uma vistoria já assinada.',
+            ], 403);
+        }
+
         $indice = $request->query('index', $request->input('index'));
 
         $resultado = $this->fotoService->remover(

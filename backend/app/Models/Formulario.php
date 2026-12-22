@@ -6,13 +6,18 @@ use App\Services\ProtocoloService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Formulario extends Model
 {
+    public const STATUS_RASCUNHO = 'rascunho';
+    public const STATUS_ASSINADO = 'assinado';
+    public const STATUS_HOMOLOGADO = 'homologado';
+
     protected $fillable = [
         'user_id',
         'chave_envio',
-
+        'status',
         'localidade',
         'setor',
         'titular',
@@ -79,11 +84,18 @@ class Formulario extends Model
         'preenchido_em',
         'pdf_path',
         'fotos',
+
+        'codigo_verificador',
+        'hash_documento',
+        'assinado_em',
+        'formulario_origem_id',
     ];
 
     protected $appends = [
         'pdf_url',
         'fotos_urls',
+        'validacao_url',
+        'esta_assinado',
     ];
 
     protected $casts = [
@@ -128,6 +140,7 @@ class Formulario extends Model
         'fotos' => 'array',
         'preenchido_em' => 'datetime',
         'data_conclusao' => 'date',
+        'assinado_em' => 'datetime',
     ];
 
     /**
@@ -178,6 +191,26 @@ class Formulario extends Model
         return $urls;
     }
 
+    public function getValidacaoUrlAttribute(): ?string
+    {
+        if (!$this->codigo_verificador) {
+            return null;
+        }
+
+        $frontendUrl = config('app.frontend_url');
+        if (!empty($frontendUrl)) {
+            return rtrim((string) $frontendUrl, '/') . '/validar/' . $this->codigo_verificador;
+        }
+
+        return url('/api/validar/' . $this->codigo_verificador);
+    }
+
+    public function getEstaAssinadoAttribute(): bool
+    {
+        return in_array($this->status, [self::STATUS_ASSINADO, self::STATUS_HOMOLOGADO], true)
+            || !empty($this->codigo_verificador);
+    }
+
     public function scopeDoUsuario(Builder $query, int $userId): Builder
     {
         return $query->where('user_id', $userId);
@@ -186,5 +219,20 @@ class Formulario extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function assinaturas(): HasMany
+    {
+        return $this->hasMany(Assinatura::class)->orderBy('assinado_em');
+    }
+
+    public function formularioOrigem(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'formulario_origem_id');
+    }
+
+    public function retificacoes(): HasMany
+    {
+        return $this->hasMany(self::class, 'formulario_origem_id');
     }
 }
