@@ -1,0 +1,42 @@
+.erro-inesperado {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  background: var(--app-bg-dark);
+  color: var(--app-text-primary);
+  box-sizing: border-box;
+}
+
+.erro-inesperado__titulo {
+  margin: 0;
+  font-size: clamp(1.3rem, 5vw, 1.6rem);
+}
+
+.erro-inesperado__texto {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--app-text-secondary);
+  line-height: 1.5;
+}
+
+.erro-inesperado__botao {
+  margin-top: 0.5rem;
+  padding: 0.8rem 1.6rem;
+  border: none;
+  border-radius: 12px;
+  background: var(--app-primary-orange);
+  color: var(--app-white);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.erro-inesperado__botao:focus-visible {
+  outline: 2px solid var(--app-white);
+  outline-offset: 3px;
+}
