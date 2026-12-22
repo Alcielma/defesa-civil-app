@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useIonActionSheet } from '@ionic/react';
 import { Camera, MediaResult } from '@capacitor/camera';
 import { cameraOutline, close, imagesOutline } from 'ionicons/icons';
-import { compactarImagem } from '@/utils/compactarImagem';
+import { fotoService } from '@/services';
+import FotoImagem from '../FotoImagem';
+import { ZoomInIcon, ZoomOutIcon } from '../icons';
 import './ImageUpload.css';
 
 /**
@@ -15,7 +17,7 @@ export interface ImageUploadProps {
   placeholder?: string;
   /** Texto secundário da área vazia. */
   placeholderSub?: string;
-  /** Lista de imagens atuais em base64 (data URL) ou URLs remotas. */
+  /** Fotos atuais: referências de arquivo local (`foto-local://`), base64 (data URL) ou URLs remotas. */
   value: string[];
   /** Chamado com a lista atualizada de imagens ao adicionar ou remover. */
   onChange: (imagens: string[]) => void;
@@ -40,23 +42,6 @@ const ImagePlusIcon = () => (
     <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" />
     <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
     <circle cx="9" cy="9" r="2" />
-  </svg>
-);
-
-const ZoomInIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="11" cy="11" r="8" />
-    <line x1="21" x2="16.65" y1="21" y2="16.65" />
-    <line x1="11" x2="11" y1="8" y2="14" />
-    <line x1="8" x2="14" y1="11" y2="11" />
-  </svg>
-);
-
-const ZoomOutIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="11" cy="11" r="8" />
-    <line x1="21" x2="16.65" y1="21" y2="16.65" />
-    <line x1="8" x2="14" y1="11" y2="11" />
   </svg>
 );
 
@@ -121,7 +106,8 @@ const ImageUpload = ({
       const novasImagens = await Promise.all(
         selecionadas.map(async (midia) => {
           const arquivo = await (await fetch(midia.webPath!)).blob();
-          return compactarImagem(arquivo, dimensaoMaxima, qualidade);
+          // Guarda a foto como arquivo; o formulário fica só com a referência.
+          return fotoService.guardar(arquivo, { dimensaoMaxima, qualidade });
         })
       );
       onChange([...imagens, ...novasImagens]);
@@ -207,7 +193,7 @@ const ImageUpload = ({
                   }`}
               >
                 <div className="app-image-upload__imagem">
-                  <img src={src} alt={`${label ?? 'Imagem'} ${idx + 1}`} />
+                  <FotoImagem valor={src} alt={`${label ?? 'Imagem'} ${idx + 1}`} />
                   <button
                     type="button"
                     className="app-image-upload__lupa"
@@ -215,7 +201,7 @@ const ImageUpload = ({
                     aria-label={expandida === idx ? `Reduzir foto ${idx + 1}` : `Ampliar foto ${idx + 1}`}
                     aria-pressed={expandida === idx}
                   >
-                    {expandida === idx ? <ZoomOutIcon /> : <ZoomInIcon />}
+                    {expandida === idx ? <ZoomOutIcon tamanho={20} /> : <ZoomInIcon tamanho={20} />}
                   </button>
                 </div>
                 <button

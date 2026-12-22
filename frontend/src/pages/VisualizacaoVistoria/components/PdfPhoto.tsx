@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { urlParaBase64 } from '@/utils/imagemRemota';
+import { FotoImagem } from '@/components';
+import { fotoService } from '@/services';
 
 interface PdfPhotoProps {
   url: string;
@@ -7,10 +8,10 @@ interface PdfPhotoProps {
 }
 
 /**
- * Foto do PDF carregada via `fetch` (com cabeçalhos de dev) e exibida como base64.
+ * Foto do servidor carregada via `fetch` (com cabeçalhos de dev) e exibida como base64.
  * Evita que o `<img>` receba a página de aviso do ngrok no celular, para casos de testes usando o ngrok
  */
-export const PdfPhoto: React.FC<PdfPhotoProps> = ({ url, label }) => {
+const FotoRemota: React.FC<PdfPhotoProps> = ({ url, label }) => {
   const precisaCarregar = !url.startsWith('data:') && !url.startsWith('blob:');
   const [src, setSrc] = useState<string | null>(precisaCarregar ? null : url);
 
@@ -21,7 +22,7 @@ export const PdfPhoto: React.FC<PdfPhotoProps> = ({ url, label }) => {
     }
     let cancelado = false;
     setSrc(null);
-    urlParaBase64(url).then((base64) => {
+    fotoService.baixarComoDataUrl(url).then((base64) => {
       // Se a conversão falhar, tenta a URL original como último recurso
       if (!cancelado) setSrc(base64 ?? url);
     });
@@ -30,10 +31,17 @@ export const PdfPhoto: React.FC<PdfPhotoProps> = ({ url, label }) => {
     };
   }, [url, precisaCarregar]);
 
-  return (
-    <div className="pdf-photo-item">
-      {src ? <img src={src} alt={label} className="pdf-photo-img" /> : <div className="pdf-photo-img" />}
-      <span className="pdf-photo-label">{label}</span>
-    </div>
-  );
+  return src ? <img src={src} alt={label} className="pdf-photo-img" /> : <div className="pdf-photo-img" />;
 };
+
+/** Foto do PDF: arquivo no aparelho (vistoria ainda na fila) ou foto já no servidor. */
+export const PdfPhoto: React.FC<PdfPhotoProps> = ({ url, label }) => (
+  <div className="pdf-photo-item">
+    {fotoService.ehLocal(url) ? (
+      <FotoImagem valor={url} alt={label} className="pdf-photo-img" />
+    ) : (
+      <FotoRemota url={url} label={label} />
+    )}
+    <span className="pdf-photo-label">{label}</span>
+  </div>
+);

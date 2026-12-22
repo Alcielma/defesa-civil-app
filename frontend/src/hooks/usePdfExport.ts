@@ -1,12 +1,9 @@
 import { useIonToast, useIonLoading } from '@ionic/react';
-// @ts-ignore
-import html2canvas from 'html2canvas';
-// @ts-ignore
-import { jsPDF } from 'jspdf';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Capacitor } from '@capacitor/core';
-import { urlParaBase64 } from '@/utils/imagemRemota';
+import { reportarErro } from '@/data';
+import { gerarPdfVistoria } from '@/services';
 
 interface PrintOptions {
   fileName: string;
@@ -14,21 +11,9 @@ interface PrintOptions {
 }
 
 /**
- * Aguarda uma imagem carregar (ou falhar) no DOM.
- */
-const aguardarImagem = (img: HTMLImageElement): Promise<void> =>
-  new Promise((resolve) => {
-    if (img.complete && img.naturalWidth > 0) {
-      resolve();
-      return;
-    }
-    img.onload = () => resolve();
-    img.onerror = () => resolve(); // resolve mesmo em erro para não travar o PDF
-  });
-
-/**
  * Hook para gerenciar a exportação de documentos para PDF.
  * Suporta download direto no navegador e integração com sistema de arquivos/compartilhamento no mobile (Capacitor).
+ * A montagem do PDF fica em `services/pdf`; aqui só o carregando, o aviso e o compartilhamento.
  */
 export const usePdfExport = () => {
   const [presentToast] = useIonToast();
@@ -52,94 +37,8 @@ export const usePdfExport = () => {
       spinner: 'crescent',
     });
 
-    let tempContainer: HTMLDivElement | null = null;
-
     try {
-      // 1. Cria container temporário fora da tela
-      tempContainer = document.createElement('div');
-      tempContainer.className = 'pdf-export-temp-container force-desktop-layout';
-
-      Object.assign(tempContainer.style, {
-        position: 'fixed',
-        left: '-10000px',
-        top: '0',
-        width: '210mm',
-        background: '#ffffff',
-        zIndex: '-9999',
-      });
-
-      const clone = element.cloneNode(true) as HTMLElement;
-      Object.assign(clone.style, {
-        display: 'block',
-        visibility: 'visible',
-        width: '210mm',
-        background: '#ffffff',
-      });
-
-      tempContainer.appendChild(clone);
-      document.body.appendChild(tempContainer);
-
-      // 2. Converte TODAS as imagens remotas para base64 ANTES de capturar o canvas.
-      //    Isso garante que o html2canvas nunca precisará fazer requisições externas.
-      const images = Array.from(clone.querySelectorAll('img')) as HTMLImageElement[];
-
-      await Promise.all(
-        images.map(async (img) => {
-          const src = img.src;
-          if (!src || src.startsWith('data:') || src.startsWith('blob:')) return;
-
-          const base64 = await urlParaBase64(src);
-          if (base64) {
-            img.src = base64;
-            await aguardarImagem(img);
-          }
-
-          // Garante visibilidade (a marca d'água mantém a opacidade baixa do CSS)
-          img.style.display = 'block';
-          if (!img.classList.contains('pdf-marca-dagua')) img.style.opacity = '1';
-          img.style.visibility = 'visible';
-          img.removeAttribute('crossorigin');
-          img.removeAttribute('loading');
-        })
-      );
-
-      // 3. Aguarda um tick extra para o layout estabilizar
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      const pdf = new jsPDF({
-        unit: 'mm',
-        format: 'a4',
-        orientation: 'portrait',
-        compress: true,
-      });
-
-      const pages = Array.from(clone.querySelectorAll('.pdf-page')) as HTMLElement[];
-
-      for (let i = 0; i < pages.length; i++) {
-        const page = pages[i];
-
-        // Garante visibilidade da página
-        page.style.display = 'flex';
-        page.style.visibility = 'visible';
-
-        // Renderiza cada página individualmente.
-        // NÃO usa onclone — as imagens já estão em base64 no DOM clonado.
-        const canvas = await html2canvas(page, {
-          scale: 2,
-          useCORS: false,      // desabilitado: todas imagens já são base64
-          allowTaint: false,   // desabilitado: não há imagens externas
-          logging: false,
-          backgroundColor: '#ffffff',
-          width: page.offsetWidth || 794,
-          height: page.offsetHeight || 1123,
-          windowWidth: 800,
-        });
-
-        const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
-        if (i > 0) pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'SLOW');
-      }
+      const pdf = await gerarPdfVistoria(element);
 
       const isNative = Capacitor.isNativePlatform();
 
@@ -172,6 +71,7 @@ export const usePdfExport = () => {
       });
     } catch (error) {
       console.error('[usePdfExport] Erro ao gerar PDF:', error);
+      reportarErro(error, { etapa: 'gerar-pdf' });
       presentToast({
         message: 'Não foi possível gerar o PDF.',
         duration: 3000,
@@ -179,9 +79,6 @@ export const usePdfExport = () => {
         position: 'bottom',
       });
     } finally {
-      if (tempContainer?.parentNode) {
-        tempContainer.parentNode.removeChild(tempContainer);
-      }
       dismissLoading();
     }
   };

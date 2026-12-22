@@ -1,0 +1,1 @@
+export { gerarPdfVistoria } from './gerarPdfVistoria';

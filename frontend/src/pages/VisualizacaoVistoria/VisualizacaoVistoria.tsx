@@ -10,13 +10,11 @@ import {
   IonLoading,
   useIonRouter,
 } from '@ionic/react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   chevronBackOutline,
 } from 'ionicons/icons';
 import {
-  ROTULOS_IMAGENS_FORMULARIO,
   OPCOES_LOCALIZACAO,
   OPCOES_PRINCIPAIS_CAUSAS,
   OPCOES_PISO,
@@ -38,81 +36,14 @@ import {
   OPCOES_MOTIVO_REMOCAO,
   OPCOES_ENCAMINHAMENTOS,
 } from '@/domain/entities';
+import { agruparFotosEmPaginas, extrairFotosFormulario } from '@/domain/useCases';
 import { getLabels } from '@/utils/formUtils';
 import { dataIsoParaBr } from '@/utils/formatters';
 import { usePdfExport, useVisualizacaoVistoria } from '@/hooks';
 import { DownloadIcon, ZoomInIcon, ZoomOutIcon } from '@/components';
 import { PdfHeader, PdfSection, PdfFieldRow, PdfFooter, PdfMarcaDagua, PdfPhoto } from './components';
+import { useEscalaA4, useLupa } from './useZoomDocumento';
 import './VisualizacaoVistoria.css';
-
-/** Largura de uma folha A4 (210mm) em pixels CSS. */
-const LARGURA_A4_PX = (210 * 96) / 25.4;
-
-/**
- * Escala para a folha A4 caber de ponta a ponta na largura da tela.
- * Em telas maiores que a folha, mantém o tamanho real (1).
- */
-const useEscalaA4 = () => {
-  const calcular = () => Math.min(1, window.innerWidth / LARGURA_A4_PX);
-  const [escala, setEscala] = useState(calcular);
-
-  useEffect(() => {
-    const atualizar = () => setEscala(calcular());
-    window.addEventListener('resize', atualizar);
-    return () => window.removeEventListener('resize', atualizar);
-  }, []);
-
-  return escala;
-};
-
-/** Níveis da lupa, multiplicando o tamanho em que a folha cabe na tela. */
-const NIVEIS_LUPA = [1, 1.5, 2, 2.5, 3, 4];
-
-/**
- * Controla a lupa da pré-visualização. Ao mudar o nível, mantém no centro da
- * tela o mesmo trecho do documento que estava sendo analisado.
- */
-const useLupa = () => {
-  const [nivel, setNivel] = useState(0);
-  const contentRef = useRef<HTMLIonContentElement>(null);
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const ancoraRef = useRef<{ x: number; y: number; scrollEl: HTMLElement | null } | null>(null);
-
-  const mudarNivel = async (novo: number) => {
-    if (novo < 0 || novo >= NIVEIS_LUPA.length) return;
-    const viewport = viewportRef.current;
-    const scrollEl = (await contentRef.current?.getScrollElement()) ?? null;
-    ancoraRef.current = {
-      x: viewport ? (viewport.scrollLeft + viewport.clientWidth / 2) / viewport.scrollWidth : 0.5,
-      y: scrollEl ? (scrollEl.scrollTop + scrollEl.clientHeight / 2) / scrollEl.scrollHeight : 0,
-      scrollEl,
-    };
-    setNivel(novo);
-  };
-
-  useLayoutEffect(() => {
-    const ancora = ancoraRef.current;
-    const viewport = viewportRef.current;
-    if (!ancora || !viewport) return;
-    ancoraRef.current = null;
-    viewport.scrollLeft = ancora.x * viewport.scrollWidth - viewport.clientWidth / 2;
-    if (ancora.scrollEl) {
-      ancora.scrollEl.scrollTop =
-        ancora.y * ancora.scrollEl.scrollHeight - ancora.scrollEl.clientHeight / 2;
-    }
-  }, [nivel]);
-
-  return {
-    fator: NIVEIS_LUPA[nivel],
-    contentRef,
-    viewportRef,
-    podeAumentar: nivel < NIVEIS_LUPA.length - 1,
-    podeDiminuir: nivel > 0,
-    aumentar: () => mudarNivel(nivel + 1),
-    diminuir: () => mudarNivel(nivel - 1),
-    resetar: () => mudarNivel(0),
-  };
-};
 
 const VisualizacaoVistoria = () => {
   const router = useIonRouter();
@@ -151,50 +82,7 @@ const VisualizacaoVistoria = () => {
     );
   }
 
-  // Coleta todas as imagens que possuem valor
-  const fotos: { label: string; url: string }[] = [];
-  
-  const adicionarSeExiste = (labelKey: string, valor?: string[] | string) => {
-    const lista = (Array.isArray(valor) ? valor : valor ? [valor] : [])
-      .map((u) => u.trim())
-      .filter(Boolean);
-    const rotuloBase = ROTULOS_IMAGENS_FORMULARIO[labelKey] || labelKey;
-    lista.forEach((url, idx) => {
-      const label = lista.length > 1 ? `${rotuloBase} (${idx + 1})` : rotuloBase;
-      fotos.push({ label, url });
-    });
-  };
-
-  adicionarSeExiste('imagemLocalizacao', dados.caracteristicasImovel.imagemLocalizacao);
-  adicionarSeExiste('imagemPrincipaisCausas', dados.caracteristicasImovel.imagemPrincipaisCausas);
-  adicionarSeExiste('imagemPiso', dados.padraoConstrutivo.imagemPiso);
-  adicionarSeExiste('imagemSituacaoPiso', dados.padraoConstrutivo.imagemSituacaoPiso);
-  adicionarSeExiste('imagemEstrutura', dados.estrutura.imagemEstrutura);
-  adicionarSeExiste('imagemVedacao', dados.estrutura.imagemVedacao);
-  adicionarSeExiste('imagemSituacaoParede', dados.estrutura.imagemSituacaoParede);
-  adicionarSeExiste('imagemRevestimentoExterno', dados.revestimentos.imagemRevestimentoExterno);
-  adicionarSeExiste('imagemRevestimentoInterno', dados.revestimentos.imagemRevestimentoInterno);
-  adicionarSeExiste('imagemCobertura', dados.revestimentos.imagemCobertura);
-  adicionarSeExiste('imagemConservacaoCobertura', dados.conservacao.imagemConservacaoCobertura);
-  adicionarSeExiste('imagemConservacaoEdificacao', dados.conservacao.imagemConservacaoEdificacao);
-  adicionarSeExiste('imagemInstalacaoEletrica', dados.conservacao.imagemInstalacaoEletrica);
-  adicionarSeExiste('imagemSanitario', dados.conservacao.imagemSanitario);
-  adicionarSeExiste('imagemDestinoEsgoto', dados.destinos.imagemDestinoEsgoto);
-  adicionarSeExiste('imagemDestinoAguasServidas', dados.destinos.imagemDestinoAguasServidas);
-  adicionarSeExiste('imagemDestinoLixo', dados.destinos.imagemDestinoLixo);
-  adicionarSeExiste('imagemParede', dados.intervencoes.imagemParede);
-  adicionarSeExiste('imagemCoberta', dados.intervencoes.imagemCoberta);
-  adicionarSeExiste('imagemIndicacaoAtuacao', dados.intervencoes.imagemIndicacaoAtuacao);
-  adicionarSeExiste('imagemIndicacaoDemolicao', dados.intervencoes.imagemIndicacaoDemolicao);
-  adicionarSeExiste('imagemPisoIntervencao', dados.intervencoes.imagemPiso);
-  adicionarSeExiste('imagemMotivoRemocao', dados.remocao.imagemMotivoRemocao);
-  adicionarSeExiste('imagemEncaminhamentos', dados.remocao.imagemEncaminhamentos);
-
-  // Agrupa fotos em pares para as páginas do PDF (4 por página)
-  const paginasFotos: { label: string; url: string }[][] = [];
-  for (let i = 0; i < fotos.length; i += 4) {
-    paginasFotos.push(fotos.slice(i, i + 4));
-  }
+  const paginasFotos = agruparFotosEmPaginas(extrairFotosFormulario(dados));
 
   return (
     <IonPage className="visualizacao-page">

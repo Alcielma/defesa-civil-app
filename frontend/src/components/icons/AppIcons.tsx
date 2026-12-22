@@ -52,11 +52,11 @@ export const SyncIcon = () => (
   </svg>
 );
 
-export const ZoomInIcon = () => (
+export const ZoomInIcon = ({ tamanho = 22 }: { tamanho?: number }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="22"
-    height="22"
+    width={tamanho}
+    height={tamanho}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -71,11 +71,11 @@ export const ZoomInIcon = () => (
   </svg>
 );
 
-export const ZoomOutIcon = () => (
+export const ZoomOutIcon = ({ tamanho = 22 }: { tamanho?: number }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="22"
-    height="22"
+    width={tamanho}
+    height={tamanho}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
