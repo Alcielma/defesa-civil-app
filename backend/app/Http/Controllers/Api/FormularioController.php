@@ -8,7 +8,10 @@ use App\Http\Requests\UpdateFormularioRequest;
 use App\Models\Formulario;
 use App\Services\FormularioFotoService;
 use App\Services\FormularioPdfService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class FormularioController extends Controller
@@ -24,7 +27,25 @@ class FormularioController extends Controller
         $dados['user_id'] = $request->user()->id;
         $dados['status'] = Formulario::STATUS_RASCUNHO;
 
-        $formulario = Formulario::create($dados);
+        // Reenvio do mesmo formulário (ex: resposta perdida por timeout e
+        // reenviada pela fila offline do app): devolve o que já foi salvo.
+        $existente = $this->buscarPorChaveEnvio($dados);
+        if ($existente) {
+            return $this->respostaJaRecebido($existente);
+        }
+
+        try {
+            // Na mesma transação do protocolo: se a criação falhar, o número
+            // reservado volta e a sequência não fica com buraco.
+            $formulario = DB::transaction(fn () => Formulario::create($dados));
+        } catch (UniqueConstraintViolationException $e) {
+            // Dois envios simultâneos com a mesma chave: o outro venceu.
+            $existente = $this->buscarPorChaveEnvio($dados);
+            if (!$existente) {
+                throw $e;
+            }
+            return $this->respostaJaRecebido($existente);
+        }
 
         $fotos = $this->fotoService->sincronizarDaRequisicao(
             $request,
@@ -65,6 +86,9 @@ class FormularioController extends Controller
     public function update(UpdateFormularioRequest $request, $id)
     {
         $formulario = $this->buscarDoUsuario($request, $id);
+
+        // A chave de envio identifica a criação; não muda em edições.
+        $formulario->update(Arr::except($request->dadosFormulario(), ['chave_envio']));
 
         if ($formulario->esta_assinado) {
             return response()->json([
@@ -216,6 +240,25 @@ class FormularioController extends Controller
             'fotos'      => $formulario->fotos,
             'fotos_urls' => $formulario->fotos_urls,
         ]);
+    }
+
+    private function buscarPorChaveEnvio(array $dados): ?Formulario
+    {
+        if (empty($dados['chave_envio'])) {
+            return null;
+        }
+
+        return Formulario::doUsuario($dados['user_id'])
+            ->where('chave_envio', $dados['chave_envio'])
+            ->first();
+    }
+
+    private function respostaJaRecebido(Formulario $formulario)
+    {
+        return response()->json([
+            'message'    => 'Formulário já havia sido recebido.',
+            'formulario' => $formulario,
+        ], 200);
     }
 
     private function buscarDoUsuario(Request $request, mixed $id): Formulario

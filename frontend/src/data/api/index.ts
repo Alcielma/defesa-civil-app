@@ -1,13 +1,14 @@
 export * from './env';
+export { mensagemParaAgente } from './mensagemErro';
 export {
   apiClient,
   isApiError,
-  setTokenProvider,
   setCachedToken,
+  setUnauthorizedHandler,
 } from './apiClient';
 export type {
   ApiError,
   HttpMethod,
   RequestOptions,
-  TokenProvider,
+  UnauthorizedHandler,
 } from './apiClient';

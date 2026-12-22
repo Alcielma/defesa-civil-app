@@ -1,12 +1,5 @@
 import { getDb } from './connection';
 
-export interface LocalVistoriaRow {
-  id: string;
-  payload: Record<string, unknown>;
-  updatedAt: number;
-  dirty: boolean;
-}
-
 export interface LocalFormularioRow {
   id: string;
   payload: Record<string, unknown>;
@@ -27,6 +20,19 @@ export interface LocalSyncQueueRow {
   status: SyncQueueStatus;
   /** Timestamp (ms) a partir do qual o item pode ser tentado de novo. */
   nextAttemptAt: number;
+  /** Agente dono do item. `undefined` em itens criados antes da migração 006. */
+  userId?: string;
+}
+
+/** Formulário em preenchimento (ainda não salvo na fila nem enviado). */
+export interface LocalRascunhoRow {
+  chave: string;
+  userId: string;
+  /** `null` = vistoria nova; senão o id da vistoria que está sendo editada. */
+  vistoriaId: string | null;
+  etapa: number;
+  payload: Record<string, unknown>;
+  updatedAt: number;
 }
 
 export interface LocalMetaRow {
@@ -36,11 +42,6 @@ export interface LocalMetaRow {
 }
 
 export interface LocalDBSchema {
-  vistorias: {
-    key: string;
-    value: LocalVistoriaRow;
-    indexes: { 'by-updatedAt': number; 'by-dirty': boolean };
-  };
   sync_queue: {
     key: string;
     value: LocalSyncQueueRow;
@@ -52,13 +53,6 @@ export interface LocalDBSchema {
     indexes: never;
   };
 }
-
-type VistoriaSqlRow = {
-  id: string;
-  payload: string;
-  updatedAt: number;
-  dirty: number;
-};
 
 type FormularioSqlRow = {
   id: string;
@@ -76,14 +70,17 @@ type SyncQueueSqlRow = {
   lastError: string | null;
   status: SyncQueueStatus | null;
   nextAttemptAt: number | null;
+  userId: string | null;
 };
 
-const vistoriaFromSql = (row: VistoriaSqlRow): LocalVistoriaRow => ({
-  id: row.id,
-  payload: JSON.parse(row.payload) as Record<string, unknown>,
-  updatedAt: row.updatedAt,
-  dirty: !!row.dirty,
-});
+type RascunhoSqlRow = {
+  chave: string;
+  userId: string;
+  vistoriaId: string | null;
+  etapa: number;
+  payload: string;
+  updatedAt: number;
+};
 
 const formularioFromSql = (row: FormularioSqlRow): LocalFormularioRow => ({
   id: row.id,
@@ -101,78 +98,19 @@ const queueRowFromSql = (row: SyncQueueSqlRow): LocalSyncQueueRow => ({
   lastError: row.lastError ?? undefined,
   status: row.status ?? 'pendente',
   nextAttemptAt: row.nextAttemptAt ?? 0,
+  userId: row.userId ?? undefined,
+});
+
+const rascunhoFromSql = (row: RascunhoSqlRow): LocalRascunhoRow => ({
+  chave: row.chave,
+  userId: row.userId,
+  vistoriaId: row.vistoriaId,
+  etapa: row.etapa,
+  payload: JSON.parse(row.payload) as Record<string, unknown>,
+  updatedAt: row.updatedAt,
 });
 
 export const localDb = {
-  async vistorias() {
-    const db = await getDb();
-    return {
-      async getAll(): Promise<LocalVistoriaRow[]> {
-        const res = await db.query('SELECT * FROM vistorias;');
-        return ((res.values ?? []) as VistoriaSqlRow[]).map(vistoriaFromSql);
-      },
-      async getByDirty(dirty: boolean): Promise<LocalVistoriaRow[]> {
-        const res = await db.query('SELECT * FROM vistorias WHERE dirty = ?;', [dirty ? 1 : 0]);
-        return ((res.values ?? []) as VistoriaSqlRow[]).map(vistoriaFromSql);
-      },
-      async get(id: string): Promise<LocalVistoriaRow | undefined> {
-        const res = await db.query('SELECT * FROM vistorias WHERE id = ? LIMIT 1;', [id]);
-        const row = (res.values ?? [])[0] as VistoriaSqlRow | undefined;
-        return row ? vistoriaFromSql(row) : undefined;
-      },
-      async put(
-        value: Omit<LocalVistoriaRow, 'updatedAt'> & { updatedAt?: number }
-      ): Promise<void> {
-        const updatedAt = value.updatedAt ?? Date.now();
-        await db.run(
-          'INSERT OR REPLACE INTO vistorias (id, payload, updatedAt, dirty) VALUES (?, ?, ?, ?);',
-          [value.id, JSON.stringify(value.payload), updatedAt, value.dirty ? 1 : 0]
-        );
-      },
-      async bulkPut(values: LocalVistoriaRow[]): Promise<void> {
-        if (values.length === 0) return;
-        await db.executeSet(
-          values.map((v) => ({
-            statement: 'INSERT OR REPLACE INTO vistorias (id, payload, updatedAt, dirty) VALUES (?, ?, ?, ?);',
-            values: [v.id, JSON.stringify(v.payload), v.updatedAt, v.dirty ? 1 : 0],
-          }))
-        );
-      },
-      async delete(id: string): Promise<void> {
-        await db.run('DELETE FROM vistorias WHERE id = ?;', [id]);
-      },
-      /**
-       * Troca todo o cache vindo do servidor pela lista nova, mantendo as
-       * linhas `dirty` (criadas/alteradas no aparelho e ainda não enviadas).
-       */
-      async substituirSincronizadas(values: LocalVistoriaRow[]): Promise<void> {
-        await db.executeSet([
-          { statement: 'DELETE FROM vistorias WHERE dirty = 0;', values: [] },
-          ...values.map((v) => ({
-            statement: 'INSERT OR REPLACE INTO vistorias (id, payload, updatedAt, dirty) VALUES (?, ?, ?, ?);',
-            values: [v.id, JSON.stringify(v.payload), v.updatedAt, v.dirty ? 1 : 0],
-          })),
-        ]);
-      },
-      async clear(): Promise<void> {
-        await db.run('DELETE FROM vistorias;');
-      },
-      async count(): Promise<number> {
-        const res = await db.query('SELECT COUNT(*) as total FROM vistorias;');
-        return Number((res.values ?? [])[0]?.total ?? 0);
-      },
-      async clearDirtyFlag(ids: string[]): Promise<void> {
-        if (ids.length === 0) return;
-        await db.executeSet(
-          ids.map((id) => ({
-            statement: 'UPDATE vistorias SET dirty = 0 WHERE id = ?;',
-            values: [id],
-          }))
-        );
-      },
-    };
-  },
-
   async queue() {
     const db = await getDb();
     return {
@@ -220,10 +158,11 @@ export const localDb = {
           lastError: value.lastError,
           status: 'pendente',
           nextAttemptAt: 0,
+          userId: value.userId,
         };
         await db.run(
-          'INSERT OR REPLACE INTO sync_queue (id, entity, operation, payload, createdAt, attempts, lastError, status, nextAttemptAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);',
-          [row.id, row.entity, row.operation, JSON.stringify(row.payload), row.createdAt, row.attempts, row.lastError ?? null, row.status, row.nextAttemptAt]
+          'INSERT OR REPLACE INTO sync_queue (id, entity, operation, payload, createdAt, attempts, lastError, status, nextAttemptAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
+          [row.id, row.entity, row.operation, JSON.stringify(row.payload), row.createdAt, row.attempts, row.lastError ?? null, row.status, row.nextAttemptAt, row.userId ?? null]
         );
         return row;
       },
@@ -233,8 +172,8 @@ export const localDb = {
         if (!existingRow) return null;
         const next: LocalSyncQueueRow = { ...queueRowFromSql(existingRow), ...patch };
         await db.run(
-          'UPDATE sync_queue SET entity = ?, operation = ?, payload = ?, createdAt = ?, attempts = ?, lastError = ?, status = ?, nextAttemptAt = ? WHERE id = ?;',
-          [next.entity, next.operation, JSON.stringify(next.payload), next.createdAt, next.attempts, next.lastError ?? null, next.status, next.nextAttemptAt, id]
+          'UPDATE sync_queue SET entity = ?, operation = ?, payload = ?, createdAt = ?, attempts = ?, lastError = ?, status = ?, nextAttemptAt = ?, userId = ? WHERE id = ?;',
+          [next.entity, next.operation, JSON.stringify(next.payload), next.createdAt, next.attempts, next.lastError ?? null, next.status, next.nextAttemptAt, next.userId ?? null, id]
         );
         return next;
       },
@@ -282,11 +221,56 @@ export const localDb = {
           }))
         );
       },
+      /**
+       * Troca o cache pela lista atual do servidor (numa transação), para que
+       * formulários excluídos no servidor também sumam do aparelho.
+       */
+      async substituirTodos(values: LocalFormularioRow[]): Promise<void> {
+        await db.executeSet([
+          { statement: 'DELETE FROM formularios;', values: [] },
+          ...values.map((v) => ({
+            statement: 'INSERT OR REPLACE INTO formularios (id, payload, updatedAt) VALUES (?, ?, ?);',
+            values: [v.id, JSON.stringify(v.payload), v.updatedAt],
+          })),
+        ]);
+      },
       async delete(id: string): Promise<void> {
         await db.run('DELETE FROM formularios WHERE id = ?;', [id]);
       },
       async clear(): Promise<void> {
         await db.run('DELETE FROM formularios;');
+      },
+    };
+  },
+
+  async rascunhos() {
+    const db = await getDb();
+    return {
+      async get(chave: string): Promise<LocalRascunhoRow | undefined> {
+        const res = await db.query('SELECT * FROM rascunhos WHERE chave = ? LIMIT 1;', [chave]);
+        const row = (res.values ?? [])[0] as RascunhoSqlRow | undefined;
+        return row ? rascunhoFromSql(row) : undefined;
+      },
+      async getByUser(userId: string): Promise<LocalRascunhoRow[]> {
+        const res = await db.query(
+          'SELECT * FROM rascunhos WHERE userId = ? ORDER BY updatedAt DESC;',
+          [userId]
+        );
+        return ((res.values ?? []) as RascunhoSqlRow[]).map(rascunhoFromSql);
+      },
+      /** Todos os rascunhos do aparelho (de qualquer agente). */
+      async getAll(): Promise<LocalRascunhoRow[]> {
+        const res = await db.query('SELECT * FROM rascunhos;');
+        return ((res.values ?? []) as RascunhoSqlRow[]).map(rascunhoFromSql);
+      },
+      async put(value: LocalRascunhoRow): Promise<void> {
+        await db.run(
+          'INSERT OR REPLACE INTO rascunhos (chave, userId, vistoriaId, etapa, payload, updatedAt) VALUES (?, ?, ?, ?, ?, ?);',
+          [value.chave, value.userId, value.vistoriaId, value.etapa, JSON.stringify(value.payload), value.updatedAt]
+        );
+      },
+      async delete(chave: string): Promise<void> {
+        await db.run('DELETE FROM rascunhos WHERE chave = ?;', [chave]);
       },
     };
   },

@@ -22,11 +22,8 @@ const validarIdentificacao = ({ identificacao: d }: FormularioVistoria): ErrosEt
   return erros;
 };
 
-const validarCaracteristicas = ({ caracteristicasImovel: d }: FormularioVistoria): ErrosEtapa => {
-  const erros: ErrosEtapa = {};
-  // Campo localização não é mais obrigatório
-  return erros;
-};
+// Nenhum campo de características é obrigatório (localização deixou de ser).
+const validarCaracteristicas = (): ErrosEtapa => ({});
 
 const validarPadraoConstrutivo = ({ padraoConstrutivo: d }: FormularioVistoria): ErrosEtapa => {
   const erros: ErrosEtapa = {};

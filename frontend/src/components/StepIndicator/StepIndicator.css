@@ -1,7 +1,7 @@
 .step-indicator {
   background: transparent;
   padding: clamp(0.5rem, 2vw, 0.75rem) clamp(0.85rem, 3vw, 1.25rem) clamp(1.25rem, 4vw, 1.75rem);
-  color: #f8fafc;
+  color: var(--app-slate-50);
 }
 
 .step-indicator__linha-superior {
@@ -15,7 +15,7 @@
 
 .step-indicator__contador {
   font-size: clamp(0.9rem, 2.7vw, 1rem);
-  color: #cbd5e1;
+  color: var(--app-slate-300);
   font-weight: 600;
   opacity: 0.9;
 }
@@ -24,14 +24,14 @@
   margin: 0;
   font-size: clamp(1.1rem, 3.5vw, 1.4rem);
   font-weight: 800;
-  color: #f8fafc;
+  color: var(--app-slate-50);
   letter-spacing: 0.2px;
 }
 
 .step-indicator__percentual {
   font-size: clamp(1rem, 3vw, 1.15rem);
   font-weight: 800;
-  color: var(--app-primary-orange, #e66100);
+  color: var(--app-primary-orange);
 }
 
 .step-indicator__bolinhas {
@@ -47,8 +47,8 @@
   width: clamp(30px, 8vw, 40px);
   height: clamp(30px, 8vw, 40px);
   border-radius: 50%;
-  background: #1e293b;
-  border: 2px solid #334155;
+  background: var(--app-slate-800);
+  border: 2px solid var(--app-slate-700);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -61,23 +61,23 @@
   height: 3px;
   margin: 0 clamp(2px, 0.8vw, 6px);
   border-radius: 999px;
-  background: #334155;
+  background: var(--app-slate-700);
   transition: background 0.25s ease;
 }
 
 .step-indicator__conector--ativo {
-  background: var(--app-primary-orange, #e66100);
+  background: var(--app-primary-orange);
 }
 
 .step-indicator__bolinha--passada {
-  background: var(--app-primary-orange, #e66100);
-  border-color: var(--app-primary-orange, #e66100);
+  background: var(--app-primary-orange);
+  border-color: var(--app-primary-orange);
 }
 
 .step-indicator__bolinha--atual {
-  background: var(--app-primary-orange, #e66100);
-  border-color: var(--app-primary-orange, #e66100);
-  box-shadow: 0 0 0 4px rgba(230, 97, 0, 0.25);
+  background: var(--app-primary-orange);
+  border-color: var(--app-primary-orange);
+  box-shadow: 0 0 0 4px rgba(var(--ion-color-secondary-rgb), 0.25);
 }
 
 .step-indicator__numero {
@@ -85,12 +85,12 @@
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: #94a3b8;
+  color: var(--app-slate-400);
 }
 
 .step-indicator__bolinha--passada .step-indicator__numero,
 .step-indicator__bolinha--atual .step-indicator__numero {
-  color: #ffffff;
+  color: var(--app-white);
 }
 
 .step-indicator__concluido {
@@ -102,5 +102,5 @@
   gap: 0.4rem;
   font-size: clamp(1.05rem, 3.4vw, 1.2rem);
   font-weight: 700;
-  color: #22c55e;
+  color: var(--app-green-500);
 }

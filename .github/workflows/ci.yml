@@ -1,0 +1,124 @@
+# Verificação automática a cada push e pull request.
+# Se algum job falhar, o GitHub marca o commit/PR com ❌ e mostra o motivo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Um push novo cancela a verificação anterior do mesmo branch.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (tipos, lint, testes e build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      # O Cypress (e2e) não roda no CI; não baixa o binário de ~500 MB.
+      CYPRESS_INSTALL_BINARY: '0'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      # tsc --noEmit + eslint + vitest (ver "check" no package.json)
+      - run: npm run check
+
+      - run: npm run build
+
+  backend-testes:
+    name: Backend (testes)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      # 8.4: mínimo exigido pelas dependências travadas no composer.lock
+      # (Symfony 8.1 pede PHP >= 8.4.1).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite, sqlite3
+          coverage: none
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Preparar .env de teste
+        run: cp .env.example .env && php artisan key:generate
+
+      # Os testes usam SQLite em memória (phpunit.xml).
+      - run: php artisan test
+
+  backend-migrations:
+    name: Backend (migrations no PostgreSQL)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vistorias_ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_DATABASE: vistorias_ci
+      DB_USERNAME: ci
+      DB_PASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_pgsql, pgsql
+          coverage: none
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Preparar .env
+        run: cp .env.example .env && php artisan key:generate
+
+      # As migrations usam SQL específico do PostgreSQL, que os testes (SQLite)
+      # não exercitam. Aqui elas rodam do zero, são desfeitas e refeitas:
+      # pega migration quebrada e `down()` que não desfaz o que o `up()` fez.
+      - name: Rodar migrations do zero
+        run: php artisan migrate --force
+      - name: Desfazer todas as migrations
+        run: php artisan migrate:reset --force
+      - name: Rodar de novo
+        run: php artisan migrate --force

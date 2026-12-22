@@ -42,7 +42,7 @@
 
 .app-input__container:focus-within {
   border-color: var(--app-primary-orange);
-  box-shadow: 0 0 0 3px rgba(230, 97, 0, 0.18);
+  box-shadow: 0 0 0 3px rgba(var(--ion-color-secondary-rgb), 0.18);
 }
 
 .app-input-wrapper--error .app-input__container {
@@ -50,7 +50,7 @@
 }
 
 .app-input-wrapper--error .app-input__container:focus-within {
-  box-shadow: 0 0 0 3px rgba(235, 68, 90, 0.18);
+  box-shadow: 0 0 0 3px rgba(var(--ion-color-danger-rgb), 0.18);
 }
 
 .app-input-wrapper--disabled .app-input__container {
@@ -118,7 +118,7 @@
 }
 
 .app-input__toggle:hover {
-  background: rgba(230, 97, 0, 0.12);
+  background: rgba(var(--ion-color-secondary-rgb), 0.12);
 }
 
 .app-input__error {

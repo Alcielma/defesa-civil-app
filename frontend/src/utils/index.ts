@@ -4,3 +4,4 @@ export * from './formUtils';
 export * from './passwordHash';
 export * from './validation';
 
+export * from './uuid';

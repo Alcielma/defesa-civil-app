@@ -1,7 +1,7 @@
-import { getDevHeaders } from '@/data/api/env';
+import { getDevHeaders } from '../api/env';
 
 /**
- * Converte uma URL de imagem remota em data:URL base64.
+ * Baixa uma foto do servidor e a devolve como data:URL base64.
  *
  * A requisição é feita via `fetch` para poder enviar os cabeçalhos de dev
  * (ex.: `ngrok-skip-browser-warning`). Um `<img src>` comum não envia esses
@@ -10,7 +10,7 @@ import { getDevHeaders } from '@/data/api/env';
  *
  * Retorna null silenciosamente em caso de falha.
  */
-export const urlParaBase64 = async (src: string): Promise<string | null> => {
+export const baixarFotoComoDataUrl = async (src: string): Promise<string | null> => {
   try {
     const response = await fetch(src, {
       mode: 'cors',
@@ -26,7 +26,7 @@ export const urlParaBase64 = async (src: string): Promise<string | null> => {
       reader.readAsDataURL(blob);
     });
   } catch (e) {
-    console.warn('[imagemRemota] Falha ao converter imagem para base64:', src, e);
+    console.warn('[fotoRemota] Falha ao baixar a foto:', src, e);
     return null;
   }
 };

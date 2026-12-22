@@ -46,17 +46,9 @@ const EtapaPadraoConstrutivo = ({
     onChange({ ...dados, [campo]: valor });
   };
 
-  const pisoSelecionado = Array.isArray(dados.piso)
-    ? dados.piso
-    : dados.piso
-      ? [dados.piso]
-      : [];
+  const pisoSelecionado = dados.piso;
 
-  const situacaoPisoSelecionada = Array.isArray(dados.situacaoPiso)
-    ? dados.situacaoPiso
-    : dados.situacaoPiso
-      ? [dados.situacaoPiso]
-      : [];
+  const situacaoPisoSelecionada = dados.situacaoPiso;
 
   const isPisoOutro = (piso: string[]) =>
     piso.some(

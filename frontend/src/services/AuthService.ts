@@ -2,15 +2,13 @@ import { Usuario } from '@/domain/entities';
 import {
   apiClient,
   authOfflineStore,
-  env,
   isApiError,
-  storageKeyValue,
+  sessaoStore,
   ApiError,
   setCachedToken,
-  setTokenProvider,
 } from '@/data';
 import { gerarHashSenha, verificarSenha } from '@/utils/passwordHash';
-import { mapearUsuario } from './mappers';
+import { extrairData, mapearUsuario } from './mappers';
 
 export interface LoginPayload {
   email: string;
@@ -29,7 +27,13 @@ export interface LoginResponse {
 const EMAIL_MOCK_FALLBACK = 'agente@defesa-civil.com';
 const SENHA_MOCK_FALLBACK = '123456';
 
+/**
+ * Login de demonstração: só existe em build de desenvolvimento. Em produção
+ * `import.meta.env.DEV` é `false` e o código do mock nem entra no bundle,
+ * mesmo que alguém deixe `VITE_ENABLE_MOCK_LOGIN=true` no `.env`.
+ */
 const MOCK_LOGIN_HABILITADO =
+  import.meta.env.DEV &&
   (import.meta.env.VITE_ENABLE_MOCK_LOGIN as string | undefined)?.toString().trim().toLowerCase() === 'true';
 
 const USUARIO_MOCK_OFFLINE: Usuario = {
@@ -40,37 +44,69 @@ const USUARIO_MOCK_OFFLINE: Usuario = {
   matricula: 'DC-2026-001',
 };
 
+export interface SessaoAtiva {
+  usuario: Usuario;
+  token: string;
+}
+
 export interface AuthServiceInterface {
   login(email: string, senha: string): Promise<LoginResponse>;
   logout(token?: string | null): Promise<void>;
   me(): Promise<Usuario>;
-  lerSessaoLocal(): { usuario: Usuario | null; token: string | null };
-  inicializarSessaoApi(): void;
-  limparSessaoLocal(): void;
+  restaurarSessao(): Promise<SessaoAtiva | null>;
+  tokenAtual(): string | null;
+  limparSessaoLocal(): Promise<void>;
 }
 
 export class AuthService implements AuthServiceInterface {
-  lerSessaoLocal(): { usuario: Usuario | null; token: string | null } {
-    const usuario = storageKeyValue.getJson<Usuario>(env.OFFLINE_USER_KEY);
-    const token = storageKeyValue.get(env.OFFLINE_TOKEN_KEY);
-    return { usuario, token };
+  /**
+   * Sessão em memória: é dela que o `apiClient` lê o token a cada
+   * requisição. O SQLite guarda uma cópia para quando o app reabrir.
+   */
+  private sessao: SessaoAtiva | null = null;
+
+  private definirSessaoEmMemoria(sessao: SessaoAtiva | null): void {
+    this.sessao = sessao;
+    setCachedToken(sessao?.token ?? null);
   }
 
-  inicializarSessaoApi(): void {
-    setTokenProvider(() => storageKeyValue.get(env.OFFLINE_TOKEN_KEY));
-    setCachedToken(storageKeyValue.get(env.OFFLINE_TOKEN_KEY));
+  /** Lê a sessão salva no aparelho (chamado uma vez, ao abrir o app). */
+  async restaurarSessao(): Promise<SessaoAtiva | null> {
+    try {
+      const salva = await sessaoStore.ler();
+      const usuario = salva ? mapearUsuario(salva.usuario) : null;
+      this.definirSessaoEmMemoria(salva && usuario ? { usuario, token: salva.token } : null);
+    } catch (e) {
+      console.warn('Não foi possível ler a sessão salva no aparelho.', e);
+      this.definirSessaoEmMemoria(null);
+    }
+    return this.sessao;
   }
 
-  private salvarSessao(resposta: LoginResponse): void {
-    storageKeyValue.setJson(env.OFFLINE_USER_KEY, resposta.user);
-    storageKeyValue.set(env.OFFLINE_TOKEN_KEY, resposta.token);
-    setCachedToken(resposta.token);
+  tokenAtual(): string | null {
+    return this.sessao?.token ?? null;
   }
 
-  limparSessaoLocal(): void {
-    storageKeyValue.remove(env.OFFLINE_USER_KEY);
-    storageKeyValue.remove(env.OFFLINE_TOKEN_KEY);
-    setCachedToken(null);
+  /**
+   * Falhar ao persistir não derruba o login: a sessão em memória vale até o
+   * app fechar; só não será restaurada na próxima abertura.
+   */
+  private async salvarSessao(resposta: LoginResponse): Promise<void> {
+    this.definirSessaoEmMemoria({ usuario: resposta.user, token: resposta.token });
+    try {
+      await sessaoStore.salvar({ token: resposta.token, usuario: { ...resposta.user } });
+    } catch (e) {
+      console.warn('Não foi possível salvar a sessão no aparelho.', e);
+    }
+  }
+
+  async limparSessaoLocal(): Promise<void> {
+    this.definirSessaoEmMemoria(null);
+    try {
+      await sessaoStore.limpar();
+    } catch (e) {
+      console.warn('Não foi possível apagar a sessão salva no aparelho.', e);
+    }
   }
 
   /**
@@ -128,7 +164,7 @@ export class AuthService implements AuthServiceInterface {
     }
 
     const sessao: LoginResponse = { token: credencial.token, user: usuario, origem: 'offline' };
-    this.salvarSessao(sessao);
+    await this.salvarSessao(sessao);
     return sessao;
   }
 
@@ -153,7 +189,7 @@ export class AuthService implements AuthServiceInterface {
 
       if (token && usuario) {
         const sessao: LoginResponse = { token, user: usuario, origem: 'online' };
-        this.salvarSessao(sessao);
+        await this.salvarSessao(sessao);
         // Não bloqueia a entrada no app: isso só prepara o acesso offline
         // futuro (hash PBKDF2 + gravação no SQLite, que na primeira vez
         // também inicializa a conexão) e pode rodar em segundo plano.
@@ -179,13 +215,12 @@ export class AuthService implements AuthServiceInterface {
           email.toLowerCase() === EMAIL_MOCK_FALLBACK &&
           senha === SENHA_MOCK_FALLBACK;
         if (mockValido) {
-          const offline = this.lerSessaoLocal();
           const sessao: LoginResponse = {
-            token: offline.token ?? `offline-token-${Date.now()}`,
-            user: offline.usuario ?? USUARIO_MOCK_OFFLINE,
+            token: this.sessao?.token ?? `offline-token-${Date.now()}`,
+            user: this.sessao?.usuario ?? USUARIO_MOCK_OFFLINE,
             origem: 'offline',
           };
-          this.salvarSessao(sessao);
+          await this.salvarSessao(sessao);
           return sessao;
         }
         throw erroOffline;
@@ -194,7 +229,7 @@ export class AuthService implements AuthServiceInterface {
   }
 
   async logout(tokenAtual?: string | null): Promise<void> {
-    const token = tokenAtual ?? this.lerSessaoLocal().token;
+    const token = tokenAtual ?? this.tokenAtual();
     try {
       if (token) {
         await apiClient
@@ -202,22 +237,24 @@ export class AuthService implements AuthServiceInterface {
           .catch(() => undefined);
       }
     } finally {
-      this.limparSessaoLocal();
+      await this.limparSessaoLocal();
     }
   }
 
   async me(): Promise<Usuario> {
     try {
       const raw = await apiClient.get<unknown | { data: unknown }>('/user', { timeoutMs: 8000 });
-      const resolved = raw && typeof raw === 'object' && 'data' in raw ? (raw as { data: unknown }).data : raw;
+      const resolved = extrairData(raw);
       const usuario = mapearUsuario(resolved);
       if (usuario) {
-        storageKeyValue.setJson(env.OFFLINE_USER_KEY, usuario);
+        if (this.sessao) {
+          await this.salvarSessao({ token: this.sessao.token, user: usuario, origem: 'online' });
+        }
         return usuario;
       }
       throw { message: 'Dados de usuário inválidos.', status: 500 } as ApiError;
     } catch {
-      const { usuario } = this.lerSessaoLocal();
+      const usuario = this.sessao?.usuario;
       if (usuario) return usuario;
       throw { message: 'Sessão offline não encontrada.', status: 401 } as ApiError;
     }
@@ -225,3 +262,15 @@ export class AuthService implements AuthServiceInterface {
 }
 
 export const authService = new AuthService();
+
+/** Mensagem para o agente quando o login falha. */
+export const mensagemErroLogin = (erro: unknown): string => {
+  if (isApiError(erro)) {
+    if (erro.code === 'OFFLINE_SEM_CREDENCIAL') {
+      return 'Primeiro acesso: conecte-se à internet para validar seu login neste dispositivo.';
+    }
+    if (erro.code === 'OFFLINE_SENHA_INVALIDA') return 'Senha incorreta.';
+    if (erro.status === 0) return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
+  }
+  return 'Falha ao entrar. Verifique suas credenciais.';
+};

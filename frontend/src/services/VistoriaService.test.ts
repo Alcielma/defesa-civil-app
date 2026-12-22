@@ -3,23 +3,13 @@ import { StatusVistoria, Vistoria } from '@/domain/entities';
 
 const state = vi.hoisted(() => ({
   online: true,
-  cacheLocal: [] as Array<{ id: string; payload: Record<string, unknown>; dirty: boolean; updatedAt: number }>,
   enviados: [] as Vistoria[],
+  doCache: [] as Vistoria[],
   naFila: [] as Vistoria[],
 }));
 
-const substituirSincronizadas = vi.fn(async (rows: typeof state.cacheLocal) => {
-  state.cacheLocal = rows;
-});
-
 vi.mock('../data', () => ({
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'status' in e,
-  localDb: {
-    vistorias: async () => ({
-      getAll: async () => state.cacheLocal,
-      substituirSincronizadas,
-    }),
-  },
 }));
 
 vi.mock('../sync', () => ({
@@ -27,9 +17,14 @@ vi.mock('../sync', () => ({
   syncEngine: { pendentes: vi.fn(async () => 0), sincronizar: vi.fn() },
 }));
 
+const listarEnviadosDoCache = vi.fn(async (agenteId?: string) =>
+  state.doCache.filter((v) => !agenteId || v.agenteResponsavelId === agenteId)
+);
+
 vi.mock('./FormularioService', () => ({
   formularioService: {
     listarEnviados: vi.fn(async () => state.enviados),
+    listarEnviadosDoCache,
     listarNaFila: vi.fn(async () => state.naFila),
   },
 }));
@@ -48,14 +43,14 @@ const criarVistoria = (overrides: Partial<Vistoria>): Vistoria => ({
 
 beforeEach(() => {
   state.online = true;
-  state.cacheLocal = [];
   state.enviados = [];
+  state.doCache = [];
   state.naFila = [];
   vi.clearAllMocks();
 });
 
 describe('VistoriaService', () => {
-  it('quando online, lista enviados + fila ordenados do mais recente ao mais antigo e atualiza cache local', async () => {
+  it('quando online, lista enviados + fila ordenados do mais recente ao mais antigo', async () => {
     state.enviados = [
       criarVistoria({ id: '10', dataCriacao: new Date('2026-01-01T10:00:00Z') }),
     ];
@@ -70,42 +65,14 @@ describe('VistoriaService', () => {
     const lista = await vistoriaService.listarTodas();
 
     expect(lista.map((v) => v.id)).toEqual(['fila-1', '10']);
-    expect(substituirSincronizadas).toHaveBeenCalledTimes(1);
-    expect(state.cacheLocal).toHaveLength(1);
-    expect(state.cacheLocal[0].id).toBe('10');
+    expect(listarEnviadosDoCache).not.toHaveBeenCalled();
   });
 
   it('quando offline, usa cache local filtrado pelo agente e soma itens da fila', async () => {
     state.online = false;
-    state.cacheLocal = [
-      {
-        id: '1',
-        dirty: false,
-        updatedAt: 1,
-        payload: {
-          id: '1',
-          nomeSolicitante: 'Agente A',
-          endereco: 'Rua 1',
-          protocolo: 'P-1',
-          status: StatusVistoria.CONCLUIDA,
-          dataCriacao: '2026-01-02T10:00:00Z',
-          agenteResponsavelId: 'agente-1',
-        },
-      },
-      {
-        id: '2',
-        dirty: false,
-        updatedAt: 1,
-        payload: {
-          id: '2',
-          nomeSolicitante: 'Outro Agente',
-          endereco: 'Rua 2',
-          protocolo: 'P-2',
-          status: StatusVistoria.CONCLUIDA,
-          dataCriacao: '2026-01-03T10:00:00Z',
-          agenteResponsavelId: 'agente-2',
-        },
-      },
+    state.doCache = [
+      criarVistoria({ id: '1', agenteResponsavelId: 'agente-1', dataCriacao: new Date('2026-01-02T10:00:00Z') }),
+      criarVistoria({ id: '2', agenteResponsavelId: 'agente-2', dataCriacao: new Date('2026-01-03T10:00:00Z') }),
     ];
     state.naFila = [
       criarVistoria({
@@ -117,6 +84,7 @@ describe('VistoriaService', () => {
 
     const lista = await vistoriaService.listarTodas('agente-1');
 
+    expect(listarEnviadosDoCache).toHaveBeenCalledWith('agente-1');
     expect(lista.map((v) => v.id)).toEqual(['fila-9', '1']);
   });
 

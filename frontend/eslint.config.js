@@ -28,4 +28,18 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Telas e componentes falam com os services, nunca direto com a
+    // infraestrutura (API, SQLite, arquivos de foto, fila de sincronização).
+    files: ['src/components/**/*.{ts,tsx}', 'src/pages/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['@/data', '@/data/*', '@/sync', '@/sync/*'],
+          message: 'Use um service de @/services: a UI não acessa a camada de dados direto.',
+        }],
+      }],
+    },
+  },
 )

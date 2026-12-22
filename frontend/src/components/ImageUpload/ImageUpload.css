@@ -40,7 +40,7 @@
 .app-image-upload__vazio:focus-visible {
   border-color: var(--app-primary-orange);
   outline: none;
-  box-shadow: 0 0 0 3px rgba(230, 97, 0, 0.18);
+  box-shadow: 0 0 0 3px rgba(var(--ion-color-secondary-rgb), 0.18);
 }
 
 .app-image-upload__placeholder {
@@ -113,7 +113,7 @@
   background: rgba(0, 0, 0, 0.55);
   border: none;
   border-radius: 50%;
-  color: #fff;
+  color: var(--app-white);
   cursor: pointer;
 }
 

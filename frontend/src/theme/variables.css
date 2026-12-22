@@ -118,4 +118,91 @@
   --app-text-secondary: #cbd5e1;   /* Texto secundário / subtítulos / placeholder */
   --app-border-color: #334155;     /* Bordas entre blocos visuais */
   --app-orange-glow: 0 4px 24px rgba(230, 97, 0, 0.35); /* Glow laranja em CTAs importantes */
+
+  /* --------------------------------------------------------------------------
+     7. PALETA DE APOIO
+     Toda cor usada nos .css do app tem nome aqui: nenhum componente escreve
+     hexadecimal (um teste automático barra). Ao contrário de --app-text-* e
+     --app-border-color, que o Login e o Formulário redefinem com tons escuros
+     nos painéis claros, estes tokens NUNCA são redefinidos dentro de telas:
+     var(--app-gray-900) é a mesma cor em qualquer lugar.
+     Exceção permitida: transparências de preto/branco puros (rgba(0,0,0,.x) e
+     rgba(255,255,255,.x)) em sombras e véus.
+     -------------------------------------------------------------------------- */
+  --app-white: #ffffff;
+  --app-black: #000000;
+
+  /* Cinzas dos painéis claros (Home, Formulário, Login) */
+  --app-gray-200: #e5e7eb;
+  --app-gray-300: #d1d5db;   /* fundo dos painéis claros */
+  --app-gray-400: #9ca3af;
+  --app-gray-500: #6b7280;
+  --app-gray-500-rgb: 107, 114, 128;
+  --app-gray-600: #4b5563;
+  --app-gray-700: #374151;
+  --app-gray-800: #1f2937;
+  --app-gray-900: #111827;
+  --app-gray-900-rgb: 17, 24, 39;
+
+  /* Cinzas azulados do tema escuro (mesmos tons do fundo e dos cards) */
+  --app-slate-50: #f8fafc;
+  --app-slate-200: #e2e8f0;
+  --app-slate-300: #cbd5e1;
+  --app-slate-400: #94a3b8;
+  --app-slate-600: #475569;
+  --app-slate-700: #334155;
+  --app-slate-700-rgb: 51, 65, 85;
+  --app-slate-800: #1e293b;
+  --app-slate-800-rgb: 30, 41, 59;
+  --app-slate-900: #0f172a;
+  --app-slate-900-rgb: 15, 23, 42;   /* sombras sobre os painéis claros */
+
+  /* Estados e superfícies com cor própria */
+  --app-option-hover-bg: #dee0e5;    /* rádio/checkbox com o dedo em cima */
+  --app-tab-hover-bg: #c7ccd3;       /* aba de filtro com o dedo em cima */
+  --app-etapa-card-bg: #c0c4cc;      /* card de cada etapa do formulário */
+  --app-done-card-bg: #b0b0b0;       /* card da tela "vistoria concluída" */
+  --app-done-card-text: #333333;
+  --app-orange-light: #ff8a33;       /* ponta clara do degradê do avatar */
+  --app-orange-pressed: #d15900;     /* botão laranja pressionado */
+  --app-orange-activated: #c55200;   /* IonButton laranja pressionado */
+  --app-danger-hover: #d93a4f;
+  --app-danger-on-dark: #ff6b81;     /* vermelho legível sobre o fundo escuro */
+
+  /* Avisos e status (fundo claro + texto escuro do mesmo tom) */
+  --app-red-100: #fee2e2;
+  --app-red-300: #fca5a5;
+  --app-red-600: #dc2626;
+  --app-red-700: #b91c1c;            /* mensagens de erro nos painéis claros */
+  --app-red-800: #991b1b;
+  --app-orange-50: #fff7ed;
+  --app-orange-200: #fed7aa;
+  --app-orange-700: #c2410c;
+  --app-orange-900: #7c2d12;
+  --app-amber-100: #fef3c7;
+  --app-amber-800: #92400e;
+  --app-green-200: #bbf7d0;
+  --app-green-500: #22c55e;
+  --app-green-600: #16a34a;
+  --app-green-800: #166534;
+
+  /* --------------------------------------------------------------------------
+     8. DOCUMENTO DA VISTORIA (folhas A4 da visualização e do PDF)
+     Papel e tinta: não seguem o tema do app.
+     -------------------------------------------------------------------------- */
+  --pdf-papel: #ffffff;
+  --pdf-tinta: #000000;          /* rótulos, títulos e linhas */
+  --pdf-texto: #1a1a1a;          /* valores preenchidos */
+  --pdf-texto-suave: #555555;    /* legenda das fotos */
+  --pdf-borda-foto: #eeeeee;
+  --pdf-fundo-foto: #f9f9f9;
+}
+
+/* Menu de opções do Ionic (ex: "Tirar foto / Escolher da galeria"). O Ionic
+   pinta os botões com um cinza escuro (--ion-color-step-850, pensado para
+   fundo claro); sobre o fundo escuro do tema ficava ilegível.
+   `:root` aumenta a especificidade para vencer a classe interna do Ionic
+   (.sc-ion-action-sheet-md-h), que define a mesma variável. */
+:root ion-action-sheet {
+  --button-color: var(--ion-text-color);
 }

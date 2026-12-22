@@ -5,8 +5,9 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import FormularioVistoria from './pages/FormularioVistoria';
 import VisualizacaoVistoria from './pages/VisualizacaoVistoria';
-import { AuthProvider, useAuthStore } from './store/useAuthStore';
+import { AuthProvider, useAuthStore } from './store';
 import { iniciarSincronizacao } from './services';
+import { ErroInesperado, Loading } from './components';
 import { ReactNode, useEffect } from 'react';
 
 import '@ionic/react/css/core.css';
@@ -163,12 +164,31 @@ const RedirectorInicial = () => {
  * usuário logado, e a desliga no logout (a API exige o token do usuário).
  */
 const SincronizacaoAutomatica = () => {
-  const { isAutenticado } = useAuthStore();
+  const { isAutenticado, usuario } = useAuthStore();
+  const usuarioId = usuario?.id;
   useEffect(() => {
-    if (!isAutenticado) return;
-    return iniciarSincronizacao();
-  }, [isAutenticado]);
+    if (!isAutenticado || !usuarioId) return;
+    return iniciarSincronizacao(usuarioId);
+  }, [isAutenticado, usuarioId]);
   return null;
+};
+
+/**
+ * Enquanto a sessão salva no aparelho é lida (SQLite, assíncrono), as rotas
+ * ainda não sabem se o usuário está logado — renderizá-las agora mandaria
+ * um usuário logado para o `/login`. Por isso espera a restauração terminar.
+ */
+const ConteudoApp = () => {
+  const { isRestaurando } = useAuthStore();
+  if (isRestaurando) {
+    return <Loading variant="overlay" label="Carregando..." size="md" color="orange" />;
+  }
+  return (
+    <>
+      <SincronizacaoAutomatica />
+      <AppRotas />
+    </>
+  );
 };
 
 /**
@@ -176,18 +196,20 @@ const SincronizacaoAutomatica = () => {
  *
  * Ordem dos wrappers (de FORA pra DENTRO):
  * 1. `<IonApp>`          : container principal do Ionic (vida útil do app, viewport, estilos base)
- * 2.   `<AuthProvider>`  : disponibiliza o estado de autenticação global via Context API
- * 3.     `<AppRotas />`  : declara e renderiza as rotas
+ * 2.   `<ErroInesperado>`: se uma tela quebrar, mostra "Recarregar" em vez de tela branca
+ * 3.     `<AuthProvider>`  : disponibiliza o estado de autenticação global via Context API
+ * 4.       `<ConteudoApp />`: espera a sessão ser restaurada e então renderiza as rotas
  *
  * ⚠️ A ORDEM IMPORTA: `AuthProvider` DEVE ficar DENTRO de `<IonApp>` e FORA do uso de `useAuthStore`
  * (que acontece dentro de RotaProtegida / RotaPublica / RedirectorInicial).
  */
 const App: React.FC = () => (
   <IonApp>
-    <AuthProvider>
-      <SincronizacaoAutomatica />
-      <AppRotas />
-    </AuthProvider>
+    <ErroInesperado>
+      <AuthProvider>
+        <ConteudoApp />
+      </AuthProvider>
+    </ErroInesperado>
   </IonApp>
 );
 

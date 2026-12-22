@@ -1,17 +1,9 @@
-import { Vistoria, ContagemVistorias } from '@/domain/entities';
+import { Vistoria } from '@/domain/entities';
 import { IVistoriaRepository } from '@/domain/repositories';
 
-export class ListarVistoriasUseCase {
-  constructor(private readonly vistoriaService: IVistoriaRepository) {}
-
-  async executar(agenteId?: string): Promise<Vistoria[]> {
-    if (agenteId) {
-      return this.vistoriaService.listarPorAgente(agenteId);
-    }
-    return this.vistoriaService.listarTodas();
-  }
-
-  async contar(agenteId?: string): Promise<ContagemVistorias> {
-    return this.vistoriaService.contar(agenteId);
-  }
-}
+/** Vistorias do agente informado (ou todas, sem agente), vindas do repositório. */
+export const listarVistorias = (
+  repositorio: IVistoriaRepository,
+  agenteId?: string
+): Promise<Vistoria[]> =>
+  agenteId ? repositorio.listarPorAgente(agenteId) : repositorio.listarTodas();

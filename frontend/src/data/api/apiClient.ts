@@ -19,29 +19,24 @@ export interface ApiError {
 export const isApiError = (e: unknown): e is ApiError =>
   typeof e === 'object' && e !== null && 'message' in e && 'status' in e;
 
-export type TokenProvider = () => string | null;
-
-let tokenProviderFn: TokenProvider | null = null;
 let cachedToken: string | null = null;
 
-export const setTokenProvider = (provider: TokenProvider | null): void => {
-  tokenProviderFn = provider;
-  cachedToken = provider ? provider() : null;
-};
-
+/** Token enviado nas requisições autenticadas (mantido pelo `AuthService`). */
 export const setCachedToken = (token: string | null): void => {
   cachedToken = token;
 };
 
-const readToken = (): string | null => {
-  if (tokenProviderFn) {
-    try {
-      cachedToken = tokenProviderFn();
-    } catch {
-      /* ignore */
-    }
-  }
-  return cachedToken;
+export type UnauthorizedHandler = () => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+/**
+ * Registra quem é avisado quando uma requisição autenticada recebe 401
+ * (token expirado ou revogado). O `AuthProvider` usa isso para encerrar a
+ * sessão local e mandar o usuário de volta ao login.
+ */
+export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null): void => {
+  unauthorizedHandler = handler;
 };
 
 const buildUrl = (path: string): string => {
@@ -56,7 +51,7 @@ const buildHeaders = (authenticated: boolean, json: boolean): HeadersInit => {
     ...getDevHeaders(),
   };
   if (json) headers['Content-Type'] = 'application/json';
-  const token = readToken();
+  const token = cachedToken;
   if (authenticated && token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -131,6 +126,10 @@ class ApiClient {
       }
 
       if (!res.ok) {
+        // Só requisições autenticadas: um 401 no /login é senha errada, não sessão expirada.
+        if (res.status === 401 && authenticated) {
+          unauthorizedHandler?.();
+        }
         const err = (data as { message?: string; errors?: Record<string, string[]> } | null) ?? {};
         const apiError: ApiError = {
           message:

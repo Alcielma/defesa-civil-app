@@ -28,11 +28,7 @@ const EtapaCaracteristicasImovel = ({
   onChange,
   erros,
 }: EtapaCaracteristicasImovelProps) => {
-  const localizacaoSelecionada = Array.isArray(dados.localizacao)
-    ? dados.localizacao
-    : dados.localizacao
-      ? [dados.localizacao]
-      : [];
+  const localizacaoSelecionada = dados.localizacao;
 
   const handleLocalizacao = (valor: string) => {
     onChange({

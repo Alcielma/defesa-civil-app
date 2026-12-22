@@ -152,6 +152,29 @@ describe('mapearBackendParaFormulario (imagens)', () => {
     ]);
     expect(form.padraoConstrutivo.imagemPiso).toEqual(['https://api/storage/unica.jpg']);
   });
+
+  it('mantém as fotos locais (foto-local://) de uma vistoria da fila', () => {
+    const form = mapearBackendParaFormulario({
+      imagemLocalizacao: ['foto-local://a.jpg', 'foto-local://b.jpg'],
+    });
+    expect(form.caracteristicasImovel.imagemLocalizacao).toEqual([
+      'foto-local://a.jpg',
+      'foto-local://b.jpg',
+    ]);
+  });
+});
+
+describe('mapearBackendParaFormulario (campos)', () => {
+  it('reduz a data de conclusão a AAAA-MM-DD (o cast date do Laravel inclui horário)', () => {
+    const form = mapearBackendParaFormulario({ data_conclusao: '2026-12-14T00:00:00.000000Z' });
+    expect(form.conclusao.data).toBe('2026-12-14');
+  });
+
+  it('transforma opção gravada como texto simples em lista', () => {
+    const form = mapearBackendParaFormulario({ piso: 'ceramica', localizacao: ['encosta'] });
+    expect(form.padraoConstrutivo.piso).toEqual(['ceramica']);
+    expect(form.caracteristicasImovel.localizacao).toEqual(['encosta']);
+  });
 });
 
 describe('primeiraEtapaComErro', () => {
@@ -211,6 +234,7 @@ describe('mapearFormularioParaVistoria', () => {
     situacao_piso: 'abatimento',
     preenchido_em: '2026-09-28T21:12:00.000000Z',
     created_at: '2026-10-07T02:25:56.000000Z',
+    protocolo: '2026/00008',
   };
 
   it('monta o card da Home a partir do formulário enviado', () => {
@@ -220,11 +244,19 @@ describe('mapearFormularioParaVistoria', () => {
       id: '8',
       nomeSolicitante: 'João da Silva',
       endereco: 'Rua das Flores, 123. Bairro São João',
-      protocolo: '2026/8',
+      protocolo: '2026/00008',
       status: StatusVistoria.CONCLUIDA,
       dataCriacao: new Date('2026-09-28T21:12:00.000000Z'),
       agenteResponsavelId: '2',
     });
+  });
+
+  it('não monta protocolo no app quando o servidor não mandou um', () => {
+    const card = mapearFormularioParaVistoria(
+      { ...doBackend, protocolo: undefined },
+      { id: '8', status: StatusVistoria.CONCLUIDA }
+    );
+    expect(card?.protocolo).toBe('');
   });
 
   it('aceita o payload da fila offline (sem id nem user_id)', () => {

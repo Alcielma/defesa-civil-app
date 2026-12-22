@@ -46,4 +46,12 @@ export type { ImageUploadProps } from './ImageUpload';
 export { default as DateInput } from './DateInput';
 export type { DateInputProps } from './DateInput';
 
+export { default as ErroInesperado } from './ErroInesperado';
+
+export { default as RascunhoCard } from './RascunhoCard';
+export type { RascunhoCardProps } from './RascunhoCard';
+
+export { default as FotoImagem, useFotoSrc } from './FotoImagem';
+export type { FotoImagemProps } from './FotoImagem';
+
 export * from './icons';

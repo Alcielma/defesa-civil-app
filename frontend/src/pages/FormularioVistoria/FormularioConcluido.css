@@ -15,7 +15,7 @@
 }
 
 .formulario-concluido-card {
-  background: #b0b0b0; /* Cor cinza metálica clara da imagem */
+  background: var(--app-done-card-bg); /* Cor cinza metálica clara da imagem */
   width: 90%;
   max-width: 380px;
   border-radius: 20px;
@@ -31,7 +31,7 @@
 }
 
 .formulario-concluido-card__titulo {
-  color: #000;
+  color: var(--app-black);
   font-size: 1.9rem;
   font-weight: 800;
   margin: 0 0 15px 0;
@@ -40,7 +40,7 @@
 }
 
 .formulario-concluido-card__subtitulo {
-  color: #333;
+  color: var(--app-done-card-text);
   font-size: 0.95rem;
   line-height: 1.4;
   font-weight: 500;
@@ -56,9 +56,9 @@
 }
 
 .formulario-concluido-card__acoes button {
-  --background: #e66000;
-  --background-activated: #c55200;
-  --color: white;
+  --background: var(--app-primary-orange);
+  --background-activated: var(--app-orange-activated);
+  --color: var(--app-white);
   --border-radius: 12px;
   --padding-top: 15px;
   --padding-bottom: 15px;
@@ -67,13 +67,13 @@
   width: 100%;
   max-width: 280px;
   text-transform: none;
-  box-shadow: 0 4px 15px rgba(230, 96, 0, 0.4);
-  border: 1.5px solid #e66000;
+  box-shadow: 0 4px 15px rgba(var(--ion-color-secondary-rgb), 0.4);
+  border: 1.5px solid var(--app-primary-orange);
 }
 
 .btn-voltar-home {
   --background: transparent !important;
-  --color: #e66000 !important;
+  --color: var(--app-primary-orange) !important;
   --border-style: none !important;
   box-shadow: none !important;
   font-size: 1rem !important;

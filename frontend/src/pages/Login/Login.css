@@ -4,8 +4,8 @@
 }
 
 .login-content {
-  --background: #111827;
-  background: #111827;
+  --background: var(--app-gray-900);
+  background: var(--app-gray-900);
   min-height: 100%;
   height: 100%;
 }
@@ -28,9 +28,9 @@
   gap: clamp(0.5rem, 2vw, 0.75rem);
   padding: clamp(2rem, 7vw, 3rem) clamp(1rem, 5vw, 2rem) clamp(2.75rem, 9vw, 3.75rem);
   background:
-    radial-gradient(circle at 15% -5%, rgba(10, 36, 99, 0.55), transparent 55%),
-    radial-gradient(circle at 85% 105%, rgba(230, 96, 0, 0.512), transparent 55%),
-    #111827;
+    radial-gradient(circle at 15% -5%, rgba(var(--ion-color-primary-rgb), 0.55), transparent 55%),
+    radial-gradient(circle at 85% 105%, rgba(var(--ion-color-secondary-rgb), 0.512), transparent 55%),
+    var(--app-gray-900);
 }
 
 .login-logo {
@@ -54,7 +54,7 @@
   margin: 0;
   color: var(--app-primary-orange);
   letter-spacing: 0.3px;
-  text-shadow: 0 2px 16px rgba(230, 97, 0, 0.25);
+  text-shadow: 0 2px 16px rgba(var(--ion-color-secondary-rgb), 0.25);
   line-height: 1.15;
 }
 
@@ -68,7 +68,7 @@
 
 .login-contato__texto {
   margin: 0;
-  color: #cbd5e1;
+  color: var(--app-text-secondary);
   font-size: clamp(0.85rem, 2.8vw, 0.95rem);
   line-height: 1.4;
   max-width: 32ch;
@@ -82,7 +82,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #f8fafc;
+  color: var(--app-text-primary);
   font-size: clamp(0.95rem, 3vw, 1.05rem);
   font-weight: 700;
   text-decoration: none;
@@ -100,16 +100,16 @@
 /* Painel cinza arredondado sobreposto ao topo (mesmo cinza da Home).
    Redefine as variáveis de cor para os componentes ficarem legíveis no fundo claro. */
 .login-painel {
-  --app-input-bg: #ffffff;
-  --app-text-primary: #111827;
-  --app-text-secondary: #374151;
-  --app-border-color: #cbd5e1;
+  --app-input-bg: var(--app-white);
+  --app-text-primary: var(--app-gray-900);
+  --app-text-secondary: var(--app-gray-700);
+  --app-border-color: var(--app-slate-300);
 
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   margin-top: -1.75rem;
-  background: #d1d5db;
+  background: var(--app-gray-300);
   border-top-left-radius: 28px;
   border-top-right-radius: 28px;
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
@@ -135,7 +135,7 @@
 .login-cabecalho__titulo {
   font-size: clamp(1.75rem, 7vw, 2.25rem);
   font-weight: 800;
-  color: #111827;
+  color: var(--app-gray-900);
   margin: 0 0 0.5rem;
   line-height: 1.15;
 }
@@ -143,7 +143,7 @@
 .login-subtitle {
   margin: 0 auto;
   font-size: clamp(0.95rem, 3vw, 1.05rem);
-  color: #4b5563;
+  color: var(--app-gray-600);
   line-height: 1.45;
   max-width: 36ch;
 }
@@ -156,7 +156,7 @@
 }
 
 .login-form .app-input__field::placeholder {
-  color: #9ca3af;
+  color: var(--app-gray-400);
 }
 
 .login-actions {
@@ -164,9 +164,9 @@
 }
 
 .login-error-msg {
-  background: rgba(235, 68, 90, 0.12);
-  border: 1px solid rgba(235, 68, 90, 0.45);
-  color: #b91c1c;
+  background: rgba(var(--ion-color-danger-rgb), 0.12);
+  border: 1px solid rgba(var(--ion-color-danger-rgb), 0.45);
+  color: var(--app-red-700);
   padding: clamp(0.7rem, 2.5vw, 0.9rem) 1rem;
   border-radius: 12px;
   font-size: clamp(0.85rem, 2.6vw, 0.95rem);
@@ -186,7 +186,7 @@
   align-items: center;
   gap: clamp(0.75rem, 3vw, 1rem);
   padding: clamp(1rem, 4vw, 1.5rem) clamp(1rem, 4vw, 2rem) clamp(1.25rem, 5vw, 2rem);
-  color: #4b5563;
+  color: var(--app-gray-600);
   font-size: clamp(0.82rem, 2.5vw, 0.95rem);
   letter-spacing: 0.2px;
   line-height: 1.5;
@@ -197,7 +197,7 @@
   margin: 0;
   font-size: clamp(0.8rem, 2.5vw, 0.9rem);
   font-weight: 700;
-  color: #374151;
+  color: var(--app-gray-700);
   text-transform: uppercase;
   letter-spacing: 1.5px;
 }

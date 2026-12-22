@@ -4,20 +4,22 @@ namespace Tests\Feature;
 
 use App\Models\Formulario;
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class FormularioFotosTest extends TestCase
 {
+    use CriaTabelasFormulario;
+
     private const BASE64_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
     protected function setUp(): void
     {
         parent::setUp();
+        
+        $this->criarTabelasFormulario();
 
         Schema::dropIfExists('assinaturas');
         Schema::dropIfExists('formularios');

@@ -71,7 +71,7 @@
 
 .app-button--primary {
   background: var(--app-primary-orange);
-  color: #fff;
+  color: var(--app-white);
   border-color: var(--app-primary-orange);
   box-shadow: var(--app-orange-glow);
 }
@@ -79,12 +79,12 @@
 .app-button--primary:hover:not(:disabled) {
   background: var(--ion-color-secondary-shade);
   border-color: var(--ion-color-secondary-shade);
-  box-shadow: 0 6px 28px rgba(230, 97, 0, 0.45);
+  box-shadow: 0 6px 28px rgba(var(--ion-color-secondary-rgb), 0.45);
 }
 
 .app-button--secondary {
   background: var(--app-primary-blue);
-  color: #fff;
+  color: var(--app-white);
   border-color: var(--app-primary-blue);
 }
 
@@ -100,7 +100,7 @@
 }
 
 .app-button--outline:hover:not(:disabled) {
-  background: rgba(230, 97, 0, 0.1);
+  background: rgba(var(--ion-color-secondary-rgb), 0.1);
 }
 
 .app-button--ghost {
@@ -122,7 +122,7 @@
   width: 22px;
   height: 22px;
   border: 3px solid rgba(255, 255, 255, 0.35);
-  border-top-color: #fff;
+  border-top-color: var(--app-white);
   border-radius: 50%;
   animation: app-button-spin 0.7s linear infinite;
 }

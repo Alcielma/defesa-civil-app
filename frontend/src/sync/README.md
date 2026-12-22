@@ -19,7 +19,7 @@ Camada responsável por detectar conectividade, gerenciar a fila offline e dispa
 ## ⚙️ Ciclo de Vida do `SyncEngine`
 
 1. **Registro de handlers**: feito em `src/services/sincronizacao.ts` (`iniciarSincronizacao()`), chamado por `App.tsx` enquanto `isAutenticado === true`.
-   - Atualmente registra `FORMULARIOS_ENTITY` → `sincronizarItemFormulario`.
+   - Atualmente registra `FORMULARIOS_ENTITY` → `sincronizarItemFormulario` (em `services/EnvioFormularioService.ts`).
 2. **Gatilhos automáticos** (`autoSync.ts`):
    - Imediatamente ao autenticar no app;
    - Quando o dispositivo volta a ficar `online` (`networkAdapter.subscribe`);
@@ -46,7 +46,7 @@ Camada responsável por detectar conectividade, gerenciar a fila offline e dispa
 
 ## ➕ Como adicionar uma nova entidade sincronizável
 
-1. Defina o nome da entidade e o handler `(item: LocalSyncQueueRow) => Promise<void>` no serviço correspondente (ex: `FormularioService.ts`).
+1. Defina o nome da entidade e o handler `(item: LocalSyncQueueRow) => Promise<void>` no serviço correspondente (ex: `EnvioFormularioService.ts`).
 2. O handler **deve lançar o `ApiError` original** em caso de falha para que o `SyncEngine` classifique corretamente o status HTTP.
 3. Registre o handler com `syncEngine.registrar(ENTIDADE, handler)` em `src/services/sincronizacao.ts`.
 
