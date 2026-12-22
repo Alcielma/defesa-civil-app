@@ -6,7 +6,7 @@
 }
 
 .stats-badge__item {
-  background: rgba(30, 41, 59, 0.7);
+  background: rgba(var(--app-slate-800-rgb), 0.7);
   border-radius: 16px;
   padding: clamp(0.75rem, 2.5vw, 1rem) clamp(0.5rem, 2vw, 0.75rem);
   display: flex;
@@ -14,7 +14,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.2rem;
-  border: 1px solid rgba(51, 65, 85, 0.6);
+  border: 1px solid rgba(var(--app-slate-700-rgb), 0.6);
   backdrop-filter: blur(4px);
 }
 
@@ -27,18 +27,18 @@
 .stats-badge__label {
   font-size: clamp(0.8rem, 2.4vw, 0.95rem);
   font-weight: 500;
-  color: #cbd5e1;
+  color: var(--app-text-secondary);
   opacity: 0.85;
 }
 
 .stats-badge__item--pendentes .stats-badge__number {
-  color: #f8fafc;
+  color: var(--app-text-primary);
 }
 
 .stats-badge__item--em-curso .stats-badge__number {
-  color: #ffc409;
+  color: var(--ion-color-warning);
 }
 
 .stats-badge__item--concluidas .stats-badge__number {
-  color: #2dd36f;
+  color: var(--ion-color-success);
 }

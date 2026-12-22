@@ -1,9 +1,9 @@
 .visualizacao-page {
-  --background: #111827;
+  --background: var(--app-gray-900);
 }
 
 .visualizacao-content {
-  --background: #111827;
+  --background: var(--app-gray-900);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -17,17 +17,17 @@
   align-items: center;
   width: 100%;
   gap: 20px;
-  background: #111827;
+  background: var(--app-gray-900);
 }
 
 .pdf-page, .force-desktop-layout .pdf-page {
-  background: white;
+  background: var(--pdf-papel);
   width: 210mm;
   max-width: 210mm;
   min-height: 297mm;
   padding: 15mm;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
-  color: #000;
+  color: var(--pdf-tinta);
   font-family: 'Arial', sans-serif;
   font-size: calc(10pt * var(--pdf-fonte, 1));
   display: flex;
@@ -61,7 +61,7 @@
 .pdf-header {
   display: flex;
   gap: 20px;
-  border-bottom: 2px solid #000;
+  border-bottom: 2px solid var(--pdf-tinta);
   padding-bottom: 10px;
   margin-bottom: 10px;
 }
@@ -95,12 +95,12 @@
   font-weight: 800;
   font-size: calc(8.5pt * var(--pdf-fonte, 1));
   white-space: nowrap;
-  color: #000;
+  color: var(--pdf-tinta);
 }
 
 .pdf-value {
   font-size: calc(9.5pt * var(--pdf-fonte, 1));
-  color: #1a1a1a;
+  color: var(--pdf-texto);
   font-weight: 500;
 }
 
@@ -122,7 +122,7 @@
 .pdf-section-title {
   font-size: calc(11pt * var(--pdf-fonte, 1));
   font-weight: 900;
-  border-bottom: 1px solid #000;
+  border-bottom: 1px solid var(--pdf-tinta);
   margin: 5px 0;
   padding-bottom: 2px;
 }
@@ -166,7 +166,7 @@
 
 .pdf-option-label {
   font-size: calc(7.5pt * var(--pdf-fonte, 1));
-  color: #000;
+  color: var(--pdf-tinta);
 }
 
 .pdf-footer-content {
@@ -178,15 +178,15 @@
   padding: 20px;
   display: flex;
   justify-content: center;
-  background: #111827;
+  background: var(--app-gray-900);
   position: sticky;
   bottom: 0;
   z-index: 10;
 }
 
 .btn-baixar {
-  background: #e66000;
-  color: white;
+  background: var(--app-primary-orange);
+  color: var(--app-white);
   border: none;
   padding: 12px 40px;
   border-radius: 12px;
@@ -196,7 +196,7 @@
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(230, 96, 0, 0.4);
+  box-shadow: 0 4px 12px rgba(var(--ion-color-secondary-rgb), 0.4);
   transition: transform 0.2s;
 }
 
@@ -218,7 +218,7 @@
   flex-direction: column;
   gap: 5px;
   min-width: 0;
-  border: 1px solid #eee;
+  border: 1px solid var(--pdf-borda-foto);
   padding: 5px;
   border-radius: 4px;
 }
@@ -234,14 +234,14 @@
   height: 95mm;
   object-fit: cover;
   border-radius: 2px;
-  background: #f9f9f9;
+  background: var(--pdf-fundo-foto);
 }
 
 .pdf-photo-label {
   font-size: calc(8pt * var(--pdf-fonte, 1));
   font-weight: bold;
   text-align: center;
-  color: #555;
+  color: var(--pdf-texto-suave);
   text-transform: uppercase;
 }
 
@@ -263,7 +263,7 @@
     overflow: visible !important;
     position: static !important;
     display: block !important;
-    background: white !important;
+    background: var(--pdf-papel) !important;
   }
 
   * {
@@ -279,7 +279,7 @@
     margin: 0 !important;
     display: block !important;
     width: 210mm !important;
-    background: white !important; /* Garante fundo branco no container */
+    background: var(--pdf-papel) !important; /* Garante fundo branco no container */
     gap: 0 !important;
   }
 
@@ -291,7 +291,7 @@
     box-shadow: none !important;
     overflow: hidden !important;
     position: relative !important;
-    background: white !important;
+    background: var(--pdf-papel) !important;
     page-break-after: auto !important;
     break-after: auto !important;
   }
@@ -358,7 +358,7 @@
   gap: 4px;
   padding: 6px;
   border-radius: 999px;
-  background: rgba(17, 24, 39, 0.88);
+  background: rgba(var(--app-gray-900-rgb), 0.88);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
@@ -366,7 +366,7 @@
 .lupa-controles__nivel {
   border: none;
   background: transparent;
-  color: #fff;
+  color: var(--app-white);
   font-family: inherit;
   cursor: pointer;
   display: flex;
@@ -378,7 +378,7 @@
   width: 44px;
   height: 44px;
   border-radius: 999px;
-  background: #e66000;
+  background: var(--app-primary-orange);
   transition: background 0.16s ease, transform 0.12s ease;
 }
 
@@ -387,8 +387,8 @@
 }
 
 .lupa-controles__btn:disabled {
-  background: #4b5563;
-  color: #9ca3af;
+  background: var(--app-gray-600);
+  color: var(--app-gray-400);
   cursor: default;
 }
 
@@ -405,7 +405,7 @@
 
 .lupa-controles__btn:focus-visible,
 .lupa-controles__nivel:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--app-white);
   outline-offset: 2px;
 }
 
