@@ -9,7 +9,9 @@ import {
   IonTitle,
   IonLoading,
   useIonRouter,
+  useIonToast,
 } from '@ionic/react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   chevronBackOutline,
@@ -35,20 +37,40 @@ import {
   OPCOES_INDICACAO_INTERVENCAO,
   OPCOES_MOTIVO_REMOCAO,
   OPCOES_ENCAMINHAMENTOS,
+  podeEditarVistoria,
+  StatusVistoria,
 } from '@/domain/entities';
 import { agruparFotosEmPaginas, extrairFotosFormulario } from '@/domain/useCases';
 import { getLabels } from '@/utils/formUtils';
 import { dataIsoParaBr } from '@/utils/formatters';
 import { usePdfExport, useVisualizacaoVistoria } from '@/hooks';
-import { DownloadIcon, ZoomInIcon, ZoomOutIcon } from '@/components';
-import { PdfHeader, PdfSection, PdfFieldRow, PdfFooter, PdfMarcaDagua, PdfPhoto } from './components';
+import { AssinaturaModal, DownloadIcon, EditIcon, ZoomInIcon, ZoomOutIcon } from '@/components';
+import { mensagemErroAssinatura } from '@/services';
+import { useAuthStore } from '@/store';
+import {
+  PdfHeader,
+  PdfSection,
+  PdfFieldRow,
+  PdfFooter,
+  PdfMarcaDagua,
+  PdfPhoto,
+  SituacaoBanner,
+} from './components';
 import { useEscalaA4, useLupa } from './useZoomDocumento';
 import './VisualizacaoVistoria.css';
 
 const VisualizacaoVistoria = () => {
   const router = useIonRouter();
   const { id } = useParams<{ id: string }>();
-  const { dados, isLoading } = useVisualizacaoVistoria(id);
+  const { usuario } = useAuthStore();
+  const { dados, situacao, isLoading, assinar } = useVisualizacaoVistoria(id, {
+    cargo: usuario?.cargo,
+    matricula: usuario?.matricula,
+  });
+  const [presentToast] = useIonToast();
+  const [assinaturaAberta, setAssinaturaAberta] = useState(false);
+  const [assinando, setAssinando] = useState(false);
+  const [erroAssinatura, setErroAssinatura] = useState<string>();
   const { exportToPdf } = usePdfExport();
   const escala = useEscalaA4();
   const lupa = useLupa();
@@ -64,6 +86,35 @@ const VisualizacaoVistoria = () => {
 
   const handleFechar = () => {
     router.push('/home', 'root', 'replace');
+  };
+
+  const status = situacao?.status ?? null;
+  // Até a assinatura, o agente pode corrigir; depois, só por retificação.
+  const podeCorrigir = status !== null && podeEditarVistoria(status);
+  const podeAssinar = status === StatusVistoria.ENVIADA;
+  const handleCorrigir = () => {
+    router.push(`/formulario-vistoria/${id}`, 'forward', 'push');
+  };
+
+  const abrirAssinatura = () => {
+    setErroAssinatura(undefined);
+    setAssinaturaAberta(true);
+  };
+  const fecharAssinatura = () => {
+    if (!assinando) setAssinaturaAberta(false);
+  };
+  const handleAssinar = async (senha: string) => {
+    setAssinando(true);
+    setErroAssinatura(undefined);
+    try {
+      await assinar(senha);
+      setAssinaturaAberta(false);
+      presentToast({ message: 'Vistoria assinada e lacrada.', color: 'success', duration: 3000, position: 'top' });
+    } catch (e) {
+      setErroAssinatura(mensagemErroAssinatura(e));
+    } finally {
+      setAssinando(false);
+    }
   };
 
   if (isLoading) return <IonLoading isOpen={true} message="Carregando visualização..." />;
@@ -130,6 +181,8 @@ const VisualizacaoVistoria = () => {
             <ZoomOutIcon />
           </button>
         </div>
+
+        <SituacaoBanner situacao={situacao} />
 
         {/* Rolagem lateral quando a lupa deixa a folha maior que a tela */}
         <div className="pdf-viewport" ref={lupa.viewportRef}>
@@ -281,7 +334,11 @@ const VisualizacaoVistoria = () => {
                   </div>
                 </PdfSection>
 
-                <PdfFooter analistaTecnico={dados.conclusao.analistaTecnico} chefiaGerente={dados.conclusao.chefiaGerente} />
+                <PdfFooter
+                  analistaTecnico={dados.conclusao.analistaTecnico}
+                  chefiaGerente={dados.conclusao.chefiaGerente}
+                  autenticidade={situacao?.autenticidade}
+                />
               </div>
 
               {/* Páginas de Registros Fotográficos (2 por página) - Agora no FINAL */}
@@ -310,10 +367,37 @@ const VisualizacaoVistoria = () => {
         </div>
 
         <div className="visualizacao-footer">
+          {podeAssinar && (
+            <button className="btn-assinar" onClick={abrirAssinatura}>
+              Assinar
+            </button>
+          )}
+          {podeCorrigir && (
+            <button className="btn-corrigir" onClick={handleCorrigir}>
+              Corrigir <EditIcon />
+            </button>
+          )}
           <button className="btn-baixar" onClick={handleDownload}>
             Baixar <DownloadIcon />
           </button>
         </div>
+
+        <AssinaturaModal
+          isOpen={assinaturaAberta}
+          protocolo={situacao?.protocolo ?? ''}
+          titular={dados.identificacao.titular}
+          endereco={[
+            [dados.identificacao.endereco, dados.identificacao.numero].filter(Boolean).join(', '),
+            dados.identificacao.localidade,
+          ]
+            .filter(Boolean)
+            .join('. ')}
+          grauRisco={dados.grauRisco.grauRisco}
+          isLoading={assinando}
+          erro={erroAssinatura}
+          onConfirmar={handleAssinar}
+          onCancelar={fecharAssinatura}
+        />
       </IonContent>
     </IonPage>
   );

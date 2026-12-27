@@ -209,6 +209,66 @@ describe('SyncEngine', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it('não envia o item reservado (aberto no formulário) até ser liberado', async () => {
+    const { motor, linhas } = criarMotor([item('a'), item('b')]);
+    const enviados: string[] = [];
+    motor.registrar('formularios', async (i) => {
+      enviados.push(i.id);
+    });
+
+    const liberar = await motor.reservar('a');
+    await motor.sincronizar();
+    expect(enviados).toEqual(['b']);
+    expect(linhas.has('a')).toBe(true);
+
+    liberar();
+    await motor.sincronizar();
+    expect(enviados).toEqual(['b', 'a']);
+  });
+
+  it('reservar um item que está sendo enviado espera o envio terminar', async () => {
+    const { motor, linhas } = criarMotor([item('a')]);
+    let concluirEnvio: () => void = () => undefined;
+    let avisarInicio: () => void = () => undefined;
+    const iniciou = new Promise<void>((r) => (avisarInicio = r));
+    motor.registrar('formularios', () => {
+      avisarInicio();
+      return new Promise<void>((r) => (concluirEnvio = r));
+    });
+
+    const rodada = motor.sincronizar();
+    await iniciou;
+    let reservou = false;
+    const reserva = motor.reservar('a').then(() => {
+      reservou = true;
+    });
+    await Promise.resolve();
+    expect(reservou).toBe(false);
+
+    concluirEnvio();
+    await reserva;
+    // Quem reservou já encontra a fila no estado final: o item foi enviado.
+    expect(linhas.has('a')).toBe(false);
+    await rodada;
+  });
+
+  it('se outro agente entra no meio da rodada, o restante da fila do anterior não vai com a conta dele', async () => {
+    const { motor } = criarMotor([
+      item('a', 'formularios', { userId: '1' }),
+      item('b', 'formularios', { userId: '1' }),
+    ]);
+    const enviados: string[] = [];
+    motor.registrar('formularios', async (i) => {
+      enviados.push(i.id);
+      motor.definirUsuario('2'); // logout + login de outro agente durante o envio de "a"
+    });
+    motor.definirUsuario('1');
+
+    await motor.sincronizar();
+
+    expect(enviados).toEqual(['a']);
+  });
+
   it('avisa os assinantes ao fim de uma rodada com envios', async () => {
     const { motor } = criarMotor([item('a')]);
     motor.registrar('formularios', async () => {});

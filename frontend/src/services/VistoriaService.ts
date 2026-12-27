@@ -35,7 +35,14 @@ export class VistoriaService implements IVistoriaService {
       () => formularioService.listarEnviadosDoCache(agenteId)
     );
     const naFila = await formularioService.listarNaFila(agenteId);
-    return [...naFila, ...enviados].sort(
+    // O card da fila aparece no lugar do da vistoria que ele corrige, ou que
+    // ele já criou num envio cuja resposta se perdeu (mesma chave de envio).
+    const corrigidas = new Set(naFila.map((v) => v.corrigeVistoriaId).filter(Boolean));
+    const chavesNaFila = new Set(naFila.map((v) => v.chaveEnvio).filter(Boolean));
+    const semRepetidas = enviados.filter(
+      (v) => !corrigidas.has(v.id) && !(v.chaveEnvio && chavesNaFila.has(v.chaveEnvio))
+    );
+    return [...naFila, ...semRepetidas].sort(
       (a, b) => b.dataCriacao.getTime() - a.dataCriacao.getTime()
     );
   }

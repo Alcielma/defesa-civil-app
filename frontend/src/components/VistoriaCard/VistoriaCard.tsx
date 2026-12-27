@@ -9,7 +9,9 @@ export interface VistoriaCardProps {
 
 const LABEL_STATUS: Record<StatusVistoria, string> = {
   [StatusVistoria.PENDENTE]: 'Pendente',
-  [StatusVistoria.CONCLUIDA]: 'Concluído',
+  [StatusVistoria.ENVIADA]: 'A assinar',
+  [StatusVistoria.ASSINADA]: 'Assinada',
+  [StatusVistoria.HOMOLOGADA]: 'Homologada',
 };
 
 const VistoriaCard = ({
@@ -17,13 +19,16 @@ const VistoriaCard = ({
   onContinuar,
   onVerDetalhes,
 }: VistoriaCardProps) => {
-  const isConcluida = vistoria.status === StatusVistoria.CONCLUIDA;
+  // Só a vistoria da fila abre direto no formulário; as do servidor abrem o
+  // documento, que tem o botão de corrigir enquanto não forem assinadas.
+  const naFila = vistoria.status === StatusVistoria.PENDENTE;
+  const aAssinar = vistoria.status === StatusVistoria.ENVIADA;
 
   const handleAcaoClick = () => {
-    if (isConcluida) {
-      onVerDetalhes?.(vistoria);
-    } else {
+    if (naFila) {
       onContinuar?.(vistoria);
+    } else {
+      onVerDetalhes?.(vistoria);
     }
   };
 
@@ -57,10 +62,10 @@ const VistoriaCard = ({
 
         <button
           type="button"
-          className={`vistoria-card__acao vistoria-card__acao--${isConcluida ? 'detalhes' : 'continuar'}`}
+          className={`vistoria-card__acao vistoria-card__acao--${naFila ? 'continuar' : aAssinar ? 'assinar' : 'detalhes'}`}
           onClick={handleAcaoClick}
         >
-          {isConcluida ? 'Ver detalhes' : 'Continuar'}
+          {naFila ? 'Continuar' : aAssinar ? 'Assinar' : 'Ver detalhes'}
           <span className="vistoria-card__seta" aria-hidden="true">{'>'}</span>
         </button>
       </footer>

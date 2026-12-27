@@ -19,7 +19,8 @@ export const useVistoriasHome = (agenteId: string | undefined) => {
   const [todasVistorias, setTodasVistorias] = useState<Vistoria[]>([]);
   const [contagem, setContagem] = useState<ContagemVistorias>({
     pendentes: 0,
-    concluidas: 0,
+    enviadas: 0,
+    assinadas: 0,
     total: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
