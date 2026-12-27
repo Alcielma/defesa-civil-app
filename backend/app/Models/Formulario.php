@@ -202,7 +202,7 @@ class Formulario extends Model
             return rtrim((string) $frontendUrl, '/') . '/validar/' . $this->codigo_verificador;
         }
 
-        return url('/api/validar/' . $this->codigo_verificador);
+        return route('validacao.publica', $this->codigo_verificador);
     }
 
     public function getEstaAssinadoAttribute(): bool

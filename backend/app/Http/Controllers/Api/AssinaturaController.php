@@ -249,9 +249,15 @@ class AssinaturaController extends Controller
         ], 201);
     }
 
-    public function validarApi(string $codigo)
+    public function validarApi(Request $request, string $codigo)
     {
         $codigoLimpo = strtoupper(trim($codigo));
+
+        // Aberto no navegador (ex: QR code de um PDF antigo, que apontava para
+        // cá): mostra a página de verificação. Sistemas continuam recebendo JSON.
+        if (in_array('text/html', $request->getAcceptableContentTypes(), true)) {
+            return redirect()->route('validacao.publica', $codigoLimpo);
+        }
 
         $formulario = Formulario::with('assinaturas')
             ->where('codigo_verificador', $codigoLimpo)
