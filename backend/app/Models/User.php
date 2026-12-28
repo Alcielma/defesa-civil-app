@@ -26,6 +26,9 @@ class User extends Authenticatable
     public const PERFIL_VISTORIADOR = 'vistoriador';
     public const PERFIL_ADMINISTRADOR = 'administrador';
 
+    /** Tamanho mínimo de senha: cadastro, redefinição e troca. */
+    public const SENHA_MINIMA = 8;
+
     /**
      * Os mesmos padrões da tabela, para a conta recém-criada já sair com eles
      * (ex: na resposta do cadastro) sem precisar ser recarregada do banco.

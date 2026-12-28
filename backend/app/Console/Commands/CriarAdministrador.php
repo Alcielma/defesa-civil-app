@@ -45,7 +45,7 @@ class CriarAdministrador extends Command
         if ($senhaDoEnv) {
             $senha = (string) $config['senha'];
         } else {
-            $senha = (string) $this->secret('Senha (mínimo 8 caracteres)');
+            $senha = (string) $this->secret('Senha (mínimo ' . User::SENHA_MINIMA . ' caracteres)');
             if ($senha !== (string) $this->secret('Confirme a senha')) {
                 $this->error('As senhas não conferem. Nada foi criado.');
                 return self::FAILURE;
@@ -57,7 +57,7 @@ class CriarAdministrador extends Command
             [
                 'nome' => 'required|string|max:255',
                 'email' => 'required|string|email|max:255|unique:users,email',
-                'senha' => 'required|string|min:8',
+                'senha' => 'required|string|min:' . User::SENHA_MINIMA,
             ],
             [
                 'nome.required' => 'Informe o nome.',

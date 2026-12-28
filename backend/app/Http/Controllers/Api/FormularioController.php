@@ -63,12 +63,14 @@ class FormularioController extends Controller
         ], 201);
     }
 
+    /** Vistoriador: só as próprias vistorias. Administrador: todas, com o autor. */
     public function index(Request $request)
     {
-        Log::info('Buscando formulários para usuário: ' . $request->user()->id);
+        $user = $request->user();
+        Log::info('Buscando formulários para usuário: ' . $user->id);
 
-        $formularios = Formulario::with('assinaturas')
-            ->doUsuario($request->user()->id)
+        $formularios = Formulario::with(['assinaturas', 'user:id,name'])
+            ->visivelPara($user)
             ->latest()
             ->get();
 
@@ -77,8 +79,8 @@ class FormularioController extends Controller
 
     public function show(Request $request, $id)
     {
-        $formulario = Formulario::with('assinaturas')
-            ->doUsuario($request->user()->id)
+        $formulario = Formulario::with(['assinaturas', 'user:id,name'])
+            ->visivelPara($request->user())
             ->findOrFail($id);
 
         return response()->json(['data' => $formulario]);
@@ -157,7 +159,7 @@ class FormularioController extends Controller
 
     public function downloadPdf(Request $request, $id)
     {
-        $formulario = $this->buscarDoUsuario($request, $id);
+        $formulario = Formulario::visivelPara($request->user())->findOrFail($id);
 
         if (!$this->pdfService->existe($formulario)) {
             return response()->json(['message' => 'PDF não encontrado para esta vistoria.'], 404);
@@ -269,6 +271,7 @@ class FormularioController extends Controller
         ], 200);
     }
 
+    /** Alterações (editar, excluir, PDF, fotos) só o dono faz, nem o administrador. */
     private function buscarDoUsuario(Request $request, mixed $id): Formulario
     {
         return Formulario::doUsuario($request->user()->id)->findOrFail($id);

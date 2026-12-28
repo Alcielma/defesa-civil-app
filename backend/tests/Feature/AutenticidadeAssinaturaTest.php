@@ -36,6 +36,14 @@ class AutenticidadeAssinaturaTest extends TestCase
         ]);
     }
 
+    /** Quem homologa (papel chefia) é o administrador. */
+    private function criarAdministrador(string $name, string $email, string $password): User
+    {
+        $admin = $this->criarUsuario($name, $email, $password);
+        $admin->forceFill(['perfil' => User::PERFIL_ADMINISTRADOR])->save();
+        return $admin;
+    }
+
     private function criarFormulario(User $user, array $overrides = []): Formulario
     {
         return Formulario::create(array_merge([
@@ -246,8 +254,8 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_chefia_homologa_vistoria_acessa_assinaturas_e_impede_auto_homologacao_e_duplicidade(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia1 = $this->criarUsuario('Maria Gerente', 'chefia1@defesacivil.pe.gov.br', 'chefia123');
-        $chefia2 = $this->criarUsuario('João Coordenador', 'chefia2@defesacivil.pe.gov.br', 'chefia456');
+        $chefia1 = $this->criarAdministrador('Maria Gerente', 'chefia1@defesacivil.pe.gov.br', 'chefia123');
+        $chefia2 = $this->criarAdministrador('João Coordenador', 'chefia2@defesacivil.pe.gov.br', 'chefia456');
         $formulario = $this->criarFormulario($analista);
 
         Sanctum::actingAs($chefia1);
@@ -297,6 +305,8 @@ class AutenticidadeAssinaturaTest extends TestCase
             'papel' => Assinatura::PAPEL_CHEFIA,
         ])->assertStatus(409);
 
+        // Outro vistoriador não vê a vistoria do colega.
+        Sanctum::actingAs($this->criarUsuario('Outro Agente', 'outro@defesacivil.pe.gov.br'));
         $this->getJson("/api/formularios/{$formulario->id}/assinaturas")
             ->assertNotFound();
 
@@ -350,7 +360,7 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_detecta_adulteracao_em_campos_fotos_e_tabela_assinaturas_e_bloqueia_homologacao(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia = $this->criarUsuario('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
+        $chefia = $this->criarAdministrador('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
         $formulario = $this->criarFormulario($analista, [
             'fotos' => ['imagemPiso' => 'vistorias/fotos/piso.jpg'],
         ]);
@@ -525,7 +535,7 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_retificacao_assinada_gera_novo_codigo_e_coexiste_com_original(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia = $this->criarUsuario('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
+        $chefia = $this->criarAdministrador('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
         $formulario = $this->criarFormulario($analista);
 
         Sanctum::actingAs($analista);
@@ -578,7 +588,7 @@ class AutenticidadeAssinaturaTest extends TestCase
     public function test_listagem_de_assinaturas_em_rascunho_assinado_e_homologado(): void
     {
         $analista = $this->criarUsuario('Paulo Agente', 'paulo@defesacivil.pe.gov.br');
-        $chefia = $this->criarUsuario('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
+        $chefia = $this->criarAdministrador('Maria Gerente', 'chefia@defesacivil.pe.gov.br', 'chefia123');
         $formulario = $this->criarFormulario($analista);
 
         Sanctum::actingAs($analista);

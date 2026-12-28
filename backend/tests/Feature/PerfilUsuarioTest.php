@@ -77,18 +77,32 @@ class PerfilUsuarioTest extends TestCase
         $this->withToken($token)->getJson('/api/user')->assertUnauthorized();
     }
 
-    public function test_cadastro_nao_permite_escolher_o_perfil(): void
+    public function test_cadastro_publico_nao_existe(): void
     {
         $this->postJson('/api/register', [
             'name' => 'Intruso',
             'email' => 'intruso@example.com',
             'password' => 'segredo123',
-            'perfil' => User::PERFIL_ADMINISTRADOR,
-            'ativo' => true,
-        ])
-            ->assertCreated()
-            ->assertJsonPath('user.perfil', User::PERFIL_VISTORIADOR);
+        ])->assertNotFound();
 
-        $this->assertFalse(User::where('email', 'intruso@example.com')->firstOrFail()->ehAdministrador());
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_login_bloqueia_depois_de_5_tentativas_para_o_mesmo_email(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/login', ['email' => $user->email, 'password' => 'errada'])->assertUnauthorized();
+        }
+
+        // Nem a senha certa entra até passar o minuto.
+        $this->postJson('/api/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertTooManyRequests()
+            ->assertJsonPath('message', 'Muitas tentativas de login. Aguarde um minuto e tente de novo.');
+
+        // Outro agente no mesmo escritório (mesmo IP) continua entrando.
+        $colega = User::factory()->create();
+        $this->postJson('/api/login', ['email' => $colega->email, 'password' => 'password'])->assertOk();
     }
 }

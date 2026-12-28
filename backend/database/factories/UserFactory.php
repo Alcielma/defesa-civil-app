@@ -47,6 +47,13 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function comSenhaTemporaria(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'deve_trocar_senha' => true,
+        ]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

@@ -9,6 +9,7 @@ use App\Services\AutenticidadeService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -34,14 +35,20 @@ class AssinaturaController extends Controller
         ]);
 
         $user = $request->user();
+        $papel = $validated['papel'] ?? Assinatura::PAPEL_ANALISTA;
+
+        if ($papel === Assinatura::PAPEL_CHEFIA) {
+            $permissao = Gate::forUser($user)->inspect('homologar-vistorias');
+            if ($permissao->denied()) {
+                return response()->json(['message' => $permissao->message()], 403);
+            }
+        }
 
         if (!Hash::check($validated['password'], $user->password)) {
             return response()->json([
                 'message' => 'Senha incorreta. Não foi possível confirmar a assinatura.',
             ], 422);
         }
-
-        $papel = $validated['papel'] ?? Assinatura::PAPEL_ANALISTA;
 
         if ($papel === Assinatura::PAPEL_ANALISTA) {
             $formulario = Formulario::doUsuario($user->id)->findOrFail($id);
@@ -72,10 +79,19 @@ class AssinaturaController extends Controller
                         ]];
                     }
 
-                    if ((int) $assinaturaAnalista->user_id === (int) $user->id) {
+                    // Nem o administrador homologa a própria vistoria.
+                    if ((int) $locked->user_id === (int) $user->id
+                        || (int) $assinaturaAnalista->user_id === (int) $user->id) {
                         return ['erro' => [
                             'status' => 403,
-                            'message' => 'O analista que assinou a vistoria não pode homologá-la como chefia.',
+                            'message' => 'Você não pode homologar a sua própria vistoria.',
+                        ]];
+                    }
+
+                    if ($locked->retificacoes()->exists()) {
+                        return ['erro' => [
+                            'status' => 409,
+                            'message' => 'Esta vistoria foi retificada. Homologue a versão nova.',
                         ]];
                     }
 
@@ -175,17 +191,23 @@ class AssinaturaController extends Controller
         ], 201);
     }
 
+    /** Fila do administrador: vistorias de outros aguardando homologação, das assinadas há mais tempo. */
+    public function pendentesDeHomologacao(Request $request)
+    {
+        $formularios = Formulario::with(['assinaturas', 'user:id,name'])
+            ->aguardandoHomologacao()
+            ->where('user_id', '!=', $request->user()->id)
+            ->oldest('assinado_em')
+            ->get();
+
+        return response()->json(['data' => $formularios]);
+    }
+
     public function listarAssinaturas(Request $request, $id)
     {
-        $userId = $request->user()->id;
-
         $formulario = Formulario::with('assinaturas')
-            ->where('id', $id)
-            ->where(function ($query) use ($userId) {
-                $query->where('user_id', $userId)
-                    ->orWhereHas('assinaturas', fn ($sub) => $sub->where('user_id', $userId));
-            })
-            ->firstOrFail();
+            ->visivelPara($request->user())
+            ->findOrFail($id);
 
         return response()->json([
             'status' => $formulario->status,

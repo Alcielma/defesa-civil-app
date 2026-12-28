@@ -216,6 +216,24 @@ class Formulario extends Model
         return $query->where('user_id', $userId);
     }
 
+    /**
+     * Assinadas pelo vistoriador e ainda sem homologação. A retificada fica de
+     * fora: quem homologa deve homologar a versão nova.
+     */
+    public function scopeAguardandoHomologacao(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_ASSINADO)->whereDoesntHave('retificacoes');
+    }
+
+    /**
+     * O que o usuário pode abrir (só leitura): o vistoriador, só as próprias
+     * vistorias; o administrador, todas, porque é ele quem homologa.
+     */
+    public function scopeVisivelPara(Builder $query, User $user): Builder
+    {
+        return $user->ehAdministrador() ? $query : $query->doUsuario($user->id);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
