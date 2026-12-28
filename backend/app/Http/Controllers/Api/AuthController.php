@@ -48,6 +48,14 @@ class AuthController extends Controller
 
             $user = Auth::user();
 
+            // A senha confere, mas a conta foi desativada pelo administrador.
+            if (!$user->ativo) {
+                return response()->json([
+                    'message' => 'Esta conta está desativada. Procure o administrador do sistema.',
+                    'code' => 'conta_desativada',
+                ], 403);
+            }
+
             $token = $user->createToken('app-token')->plainTextToken;
 
             return response()->json([
