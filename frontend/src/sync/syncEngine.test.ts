@@ -71,6 +71,33 @@ describe('SyncEngine', () => {
     expect(await motor.pendentes()).toBe(0);
   });
 
+  it('senha temporária ainda não trocada (403) para a rodada sem marcar a vistoria como recusada', async () => {
+    const { motor, linhas } = criarMotor([item('a'), item('b')]);
+    const tentados: string[] = [];
+    motor.registrar('formularios', async (i) => {
+      tentados.push(i.id);
+      throw { ...apiErro(403), code: 'troca_de_senha_obrigatoria' };
+    });
+
+    const resultado = await motor.sincronizar();
+
+    expect(tentados).toEqual(['a']);
+    expect(resultado.interrompidoPor).toBe('sessao');
+    expect(linhas.get('a')).toMatchObject({ status: 'pendente', attempts: 0 });
+    expect(linhas.get('b')).toMatchObject({ status: 'pendente', attempts: 0 });
+  });
+
+  it('outro 403 continua sendo recusa definitiva', async () => {
+    const { motor, linhas } = criarMotor([item('a')]);
+    motor.registrar('formularios', async () => {
+      throw apiErro(403);
+    });
+
+    await motor.sincronizar();
+
+    expect(linhas.get('a')?.status).toBe('erro');
+  });
+
   it('agenda nova tentativa com espera crescente em erro de servidor (500)', async () => {
     const { motor, linhas } = criarMotor([item('a', 'formularios', { attempts: 2 })]);
     motor.registrar('formularios', async () => {

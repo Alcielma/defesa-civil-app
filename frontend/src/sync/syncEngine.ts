@@ -59,6 +59,9 @@ const classificarFalha = (erro: unknown): Decisao => {
   const { status } = erro;
   if (status === 0) return 'parar-offline';
   if (status === 401 || status === 419) return 'parar-sessao';
+  // Senha temporária ainda não trocada: o servidor recusa tudo, mas a vistoria
+  // não tem culpa. Volta a ser enviada depois da troca.
+  if (status === 403 && erro.code === 'troca_de_senha_obrigatoria') return 'parar-sessao';
   if (status === 408 || status === 429 || status >= 500) return 'reenviar';
   // Demais 4xx (422 validação, 403, 404…): reenviar não muda o resultado.
   return 'erro-definitivo';

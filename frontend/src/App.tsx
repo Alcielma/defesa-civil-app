@@ -5,6 +5,7 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import FormularioVistoria from './pages/FormularioVistoria';
 import VisualizacaoVistoria from './pages/VisualizacaoVistoria';
+import TrocarSenha from './pages/TrocarSenha';
 import { AuthProvider, useAuthStore } from './store';
 import { iniciarSincronizacao } from './services';
 import { ErroInesperado, Loading } from './components';
@@ -61,8 +62,19 @@ interface RotaProtegidaProps {
  * />
  */
 const RotaProtegida = ({ children }: RotaProtegidaProps) => {
-  const { isAutenticado } = useAuthStore();
-  return isAutenticado ? <>{children}</> : <Navigate to="/login" replace />;
+  const { isAutenticado, usuario } = useAuthStore();
+  if (!isAutenticado) return <Navigate to="/login" replace />;
+  // Senha temporária: o servidor recusa o resto até a troca.
+  if (usuario?.deveTrocarSenha) return <Navigate to="/trocar-senha" replace />;
+  return <>{children}</>;
+};
+
+/** Só existe enquanto a senha temporária não foi trocada. */
+const RotaTrocaSenha = ({ children }: RotaProtegidaProps) => {
+  const { isAutenticado, usuario } = useAuthStore();
+  if (!isAutenticado) return <Navigate to="/login" replace />;
+  if (!usuario?.deveTrocarSenha) return <Navigate to="/home" replace />;
+  return <>{children}</>;
 };
 
 /**
@@ -89,6 +101,7 @@ const RotaPublica = ({ children }: RotaProtegidaProps) => {
  * | Caminho   | Acesso        | Página       |
  * |-----------|---------------|--------------|
  * | `/login`  | Pública (bloqueia se logado) | Login  |
+ * | `/trocar-senha` | Só com senha temporária | TrocarSenha |
  * | `/home`   | Protegida     | Home         |
  * | `/`       | Redirecionador inteligente  | RedirectorInicial |
  *
@@ -107,6 +120,14 @@ const AppRotas = () => {
             <RotaPublica>
               <Login />
             </RotaPublica>
+          }
+        />
+        <Route
+          path="/trocar-senha"
+          element={
+            <RotaTrocaSenha>
+              <TrocarSenha />
+            </RotaTrocaSenha>
           }
         />
         <Route
@@ -162,14 +183,16 @@ const RedirectorInicial = () => {
 /**
  * Liga a sincronização automática da fila offline enquanto houver um
  * usuário logado, e a desliga no logout (a API exige o token do usuário).
+ * Com a senha temporária ainda não trocada, o servidor recusaria os envios.
  */
 const SincronizacaoAutomatica = () => {
   const { isAutenticado, usuario } = useAuthStore();
   const usuarioId = usuario?.id;
+  const deveTrocarSenha = usuario?.deveTrocarSenha ?? false;
   useEffect(() => {
-    if (!isAutenticado || !usuarioId) return;
+    if (!isAutenticado || !usuarioId || deveTrocarSenha) return;
     return iniciarSincronizacao(usuarioId);
-  }, [isAutenticado, usuarioId]);
+  }, [isAutenticado, usuarioId, deveTrocarSenha]);
   return null;
 };
 
