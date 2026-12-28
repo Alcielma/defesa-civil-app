@@ -15,7 +15,7 @@ import {
   VistoriaCard,
 } from '@/components';
 import { useAuthStore } from '@/store/useAuthStore';
-import { ETAPAS_FORMULARIO, Vistoria } from '@/domain/entities';
+import { ehAdministrador, ETAPAS_FORMULARIO, Vistoria } from '@/domain/entities';
 import { useVistoriasHome } from '@/hooks';
 import { Rascunho } from '@/services';
 import './Home.css';
@@ -91,7 +91,12 @@ const Home = () => {
       <IonContent scrollY className="home-content">
         <section className="home-topo">
           <div className="home-topo__linha-superior">
-            <UserHeader nome={usuario?.nome || 'Agente'} />
+            <UserHeader
+              nome={usuario?.nome || 'Agente'}
+              prefixo={ehAdministrador(usuario) ? 'Adm.' : undefined}
+              onClick={() => router.push('/perfil', 'forward', 'push')}
+              ariaLabel="Abrir meu perfil"
+            />
             <button
               type="button"
               className="home-topo__btn-logout"

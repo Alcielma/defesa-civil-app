@@ -6,6 +6,9 @@ import Login from './pages/Login';
 import FormularioVistoria from './pages/FormularioVistoria';
 import VisualizacaoVistoria from './pages/VisualizacaoVistoria';
 import TrocarSenha from './pages/TrocarSenha';
+import Perfil from './pages/Perfil';
+import Usuarios from './pages/Usuarios';
+import { ehAdministrador } from './domain/entities';
 import { AuthProvider, useAuthStore } from './store';
 import { iniciarSincronizacao } from './services';
 import { ErroInesperado, Loading } from './components';
@@ -69,6 +72,14 @@ const RotaProtegida = ({ children }: RotaProtegidaProps) => {
   return <>{children}</>;
 };
 
+/** Telas do administrador. Esconder a rota é conforto: quem confere é o servidor. */
+const RotaAdministrador = ({ children }: RotaProtegidaProps) => {
+  const { usuario } = useAuthStore();
+  return (
+    <RotaProtegida>{ehAdministrador(usuario) ? children : <Navigate to="/home" replace />}</RotaProtegida>
+  );
+};
+
 /** Só existe enquanto a senha temporária não foi trocada. */
 const RotaTrocaSenha = ({ children }: RotaProtegidaProps) => {
   const { isAutenticado, usuario } = useAuthStore();
@@ -103,6 +114,8 @@ const RotaPublica = ({ children }: RotaProtegidaProps) => {
  * | `/login`  | Pública (bloqueia se logado) | Login  |
  * | `/trocar-senha` | Só com senha temporária | TrocarSenha |
  * | `/home`   | Protegida     | Home         |
+ * | `/perfil` | Protegida     | Perfil       |
+ * | `/usuarios` | Só administrador | Usuarios |
  * | `/`       | Redirecionador inteligente  | RedirectorInicial |
  *
  * Para adicionar NOVA rota (ex: "/vistorias"):
@@ -136,6 +149,22 @@ const AppRotas = () => {
             <RotaProtegida>
               <Home />
             </RotaProtegida>
+          }
+        />
+        <Route
+          path="/perfil"
+          element={
+            <RotaProtegida>
+              <Perfil />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/usuarios"
+          element={
+            <RotaAdministrador>
+              <Usuarios />
+            </RotaAdministrador>
           }
         />
         <Route
