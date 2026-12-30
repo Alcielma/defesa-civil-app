@@ -8,6 +8,7 @@ import VisualizacaoVistoria from './pages/VisualizacaoVistoria';
 import TrocarSenha from './pages/TrocarSenha';
 import Perfil from './pages/Perfil';
 import Usuarios from './pages/Usuarios';
+import Homologacoes from './pages/Homologacoes';
 import { ehAdministrador } from './domain/entities';
 import { AuthProvider, useAuthStore } from './store';
 import { iniciarSincronizacao } from './services';
@@ -116,6 +117,7 @@ const RotaPublica = ({ children }: RotaProtegidaProps) => {
  * | `/home`   | Protegida     | Home         |
  * | `/perfil` | Protegida     | Perfil       |
  * | `/usuarios` | Só administrador | Usuarios |
+ * | `/homologacoes` | Só administrador | Homologacoes |
  * | `/`       | Redirecionador inteligente  | RedirectorInicial |
  *
  * Para adicionar NOVA rota (ex: "/vistorias"):
@@ -164,6 +166,14 @@ const AppRotas = () => {
           element={
             <RotaAdministrador>
               <Usuarios />
+            </RotaAdministrador>
+          }
+        />
+        <Route
+          path="/homologacoes"
+          element={
+            <RotaAdministrador>
+              <Homologacoes />
             </RotaAdministrador>
           }
         />

@@ -253,6 +253,11 @@
   letter-spacing: 0.04em;
 }
 
+.situacao-banner__falta {
+  display: block;
+  margin-top: 4px;
+}
+
 /* Bloco de assinatura no rodapé da folha */
 /* Conteúdo empurrado para baixo: as linhas das duas colunas ficam na mesma altura. */
 .pdf-assinatura {

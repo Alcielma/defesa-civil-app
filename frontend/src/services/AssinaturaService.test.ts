@@ -5,12 +5,13 @@ const state = vi.hoisted(() => ({
   online: true,
   local: null as { latitude: number; longitude: number } | null,
   post: vi.fn(),
+  get: vi.fn(),
   cache: new Map<string, Record<string, unknown>>(),
 }));
 
 vi.mock('../data', () => ({
   isApiError: (e: unknown) => typeof e === 'object' && e !== null && 'status' in e,
-  apiClient: { post: state.post },
+  apiClient: { post: state.post, get: state.get },
   obterLocalizacaoAtual: async () => state.local,
   env: { API_URL: 'http://api.local' },
   ehFotoLocal: (v: string) => v.startsWith('foto-local://'),
@@ -27,7 +28,7 @@ vi.mock('../sync', () => ({
   networkAdapter: { isOnline: () => state.online },
 }));
 
-const { assinaturaService, mensagemErroAssinatura } = await import('./AssinaturaService');
+const { assinaturaService, mensagemErroAssinatura, mensagemErroFilaHomologacao } = await import('./AssinaturaService');
 
 /** Formulário devolvido por `POST /formularios/{id}/assinar`. */
 const respostaAssinada = {
@@ -56,6 +57,7 @@ beforeEach(() => {
   state.local = null;
   state.cache.clear();
   state.post.mockReset();
+  state.get.mockReset();
 });
 
 describe('assinaturaService.assinar', () => {
@@ -138,6 +140,56 @@ describe('mensagemErroAssinatura', () => {
     expect(mensagemErroAssinatura({ message: 'Failed to fetch', status: 0 })).toContain('Sem conexão');
     expect(mensagemErroAssinatura({ message: 'SQLSTATE[...]', status: 500 })).toBe(
       'Não foi possível assinar agora. Tente novamente.'
+    );
+  });
+});
+
+describe('homologação pelo administrador', () => {
+  it('homologa com o papel de chefia e guarda quem fez a vistoria', async () => {
+    state.post.mockResolvedValue({
+      formulario: {
+        ...respostaAssinada.formulario,
+        status: 'homologado',
+        user_id: 3,
+        user: { id: 3, name: 'Paulo Agente' },
+      },
+    });
+
+    const situacao = await assinaturaService.assinar('10', 'senhaadmin', {}, 'chefia_gerente');
+
+    expect(state.post).toHaveBeenCalledWith(
+      '/formularios/10/assinar',
+      expect.objectContaining({ password: 'senhaadmin', papel: 'chefia_gerente' }),
+      expect.anything()
+    );
+    expect(situacao).toMatchObject({ status: StatusVistoria.HOMOLOGADA, donoId: '3', autorNome: 'Paulo Agente' });
+  });
+
+  it('lista a fila de homologação com o autor e guarda cada vistoria no aparelho', async () => {
+    state.get.mockResolvedValue({
+      data: [
+        { id: 10, titular: 'Maria', status: 'assinado', protocolo: '2026/00042', user_id: 3, user: { id: 3, name: 'Paulo Agente' } },
+      ],
+    });
+
+    const fila = await assinaturaService.listarPendentesDeHomologacao();
+
+    expect(state.get).toHaveBeenCalledWith('/homologacoes/pendentes', expect.anything());
+    expect(fila).toMatchObject([
+      { id: '10', nomeSolicitante: 'Maria', status: StatusVistoria.ASSINADA, agenteResponsavelNome: 'Paulo Agente' },
+    ]);
+    expect(state.cache.get('10')).toMatchObject({ protocolo: '2026/00042' });
+  });
+
+  it('sem internet, a fila avisa antes de tentar', async () => {
+    state.online = false;
+
+    const erro = await assinaturaService.listarPendentesDeHomologacao().catch((e) => e);
+
+    expect(state.get).not.toHaveBeenCalled();
+    expect(mensagemErroFilaHomologacao(erro)).toMatch(/Sem conexão/);
+    expect(mensagemErroFilaHomologacao({ message: 'SQLSTATE', status: 500 })).toBe(
+      'Não foi possível carregar as vistorias a homologar. Tente novamente.'
     );
   });
 });

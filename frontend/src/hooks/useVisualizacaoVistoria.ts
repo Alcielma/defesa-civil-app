@@ -58,6 +58,18 @@ export const useVisualizacaoVistoria = (id: string | undefined, assinante: Dados
     [id, cargo, matricula]
   );
 
-  return { dados, situacao, isLoading, assinar };
+  /**
+   * Homologação pelo administrador, com a senha dele. Sem cargo: o servidor
+   * registra o papel de chefia. Lança o erro para a tela mostrar o motivo.
+   */
+  const homologar = useCallback(
+    async (senha: string) => {
+      if (!id) return;
+      setSituacao(await assinaturaService.assinar(id, senha, {}, 'chefia_gerente'));
+    },
+    [id]
+  );
+
+  return { dados, situacao, isLoading, assinar, homologar };
 };
 

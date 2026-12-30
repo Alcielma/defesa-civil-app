@@ -88,6 +88,19 @@ describe('VistoriaService', () => {
     expect(lista.map((v) => v.id)).toEqual(['fila-9', '1']);
   });
 
+  it('administrador offline vê também as vistorias dos outros agentes guardadas no aparelho', async () => {
+    state.online = false;
+    state.doCache = [
+      criarVistoria({ id: '1', agenteResponsavelId: 'admin', dataCriacao: new Date('2026-01-02T10:00:00Z') }),
+      criarVistoria({ id: '2', agenteResponsavelId: 'agente-2', dataCriacao: new Date('2026-01-03T10:00:00Z') }),
+    ];
+
+    const lista = await vistoriaService.listarTodas('admin', { deTodosOsAgentes: true });
+
+    expect(listarEnviadosDoCache).toHaveBeenCalledWith(undefined);
+    expect(lista.map((v) => v.id)).toEqual(['2', '1']);
+  });
+
   it('contar retorna totais por status a partir de listarTodas', async () => {
     state.enviados = [
       criarVistoria({ id: '1', status: StatusVistoria.ENVIADA }),

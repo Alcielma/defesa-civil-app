@@ -13,6 +13,21 @@ export enum StatusVistoria {
 export const podeEditarVistoria = (status: StatusVistoria): boolean =>
   status === StatusVistoria.PENDENTE || status === StatusVistoria.ENVIADA;
 
+/**
+ * O que o usuário pode fazer com a vistoria na tela do documento: o dono
+ * corrige até assinar e assina; o administrador homologa a vistoria já
+ * assinada de outro agente, nunca a própria. Ninguém altera a vistoria de
+ * outro (o servidor também recusa). `status` nulo: situação desconhecida.
+ */
+export const acoesDaVistoria = (
+  status: StatusVistoria | null,
+  { ehDono, ehAdministrador }: { ehDono: boolean; ehAdministrador: boolean }
+) => ({
+  podeCorrigir: ehDono && status !== null && podeEditarVistoria(status),
+  podeAssinar: ehDono && status === StatusVistoria.ENVIADA,
+  podeHomologar: !ehDono && ehAdministrador && status === StatusVistoria.ASSINADA,
+});
+
 export interface Vistoria {
   id: string;
   nomeSolicitante: string;
@@ -22,6 +37,8 @@ export interface Vistoria {
   status: StatusVistoria;
   dataCriacao: Date;
   agenteResponsavelId?: string;
+  /** Nome de quem fez a vistoria (o servidor manda na lista do administrador). */
+  agenteResponsavelNome?: string;
   /**
    * Chave do envio que criou a vistoria. Liga um item da fila à vistoria que
    * ele já criou no servidor (envio cuja resposta se perdeu), para a Home não

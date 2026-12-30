@@ -28,11 +28,15 @@ export class VistoriaService implements IVistoriaService {
    * Lista da Home: formulários já enviados (`GET /formularios`, ou o cache
    * local quando offline) + os que ainda estão na fila aguardando envio.
    * Ordenada do mais recente para o mais antigo.
+   *
+   * `deTodosOsAgentes` (administrador): sem internet, mostra também as
+   * vistorias dos outros agentes guardadas no aparelho. A fila continua só a
+   * do agente logado.
    */
-  async listarTodas(agenteId?: string): Promise<Vistoria[]> {
+  async listarTodas(agenteId?: string, { deTodosOsAgentes = false } = {}): Promise<Vistoria[]> {
     const { data: enviados } = await this.tentarApi(
       () => formularioService.listarEnviados(),
-      () => formularioService.listarEnviadosDoCache(agenteId)
+      () => formularioService.listarEnviadosDoCache(deTodosOsAgentes ? undefined : agenteId)
     );
     const naFila = await formularioService.listarNaFila(agenteId);
     // O card da fila aparece no lugar do da vistoria que ele corrige, ou que

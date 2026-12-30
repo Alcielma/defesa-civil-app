@@ -9,10 +9,9 @@ import { networkAdapter } from '@/sync';
 import { mapearFormularioParaBackend } from './mappers/formularioPayloadMapper';
 import {
   FormularioBackendShape,
-  mapearAutenticidade,
   mapearBackendParaFormulario,
   mapearFormularioParaVistoria,
-  statusDoBackend,
+  mapearSituacao,
 } from './mappers/formularioRespostaMapper';
 import { mapearErrosBackend } from './mappers/formularioErrosMapper';
 import { extrairData } from './mappers/respostaApi';
@@ -198,13 +197,7 @@ export class FormularioService {
       if (await this.correcaoNaFila(vistoriaId)) return pendente(vistoriaId);
 
       const salvo = await (await localDb.formularios()).get(vistoriaId);
-      if (!salvo) return null;
-      const protocolo = salvo.payload.protocolo;
-      return {
-        status: statusDoBackend(salvo.payload),
-        protocolo: typeof protocolo === 'string' ? protocolo : '',
-        autenticidade: mapearAutenticidade(salvo.payload),
-      };
+      return salvo ? mapearSituacao(salvo.payload) : null;
     } catch (e) {
       console.warn(`Não foi possível ler a situação da vistoria ${vistoriaId}.`, e);
       return null;

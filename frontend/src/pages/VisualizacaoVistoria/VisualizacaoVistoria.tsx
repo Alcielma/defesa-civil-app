@@ -12,7 +12,7 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import {
   chevronBackOutline,
 } from 'ionicons/icons';
@@ -37,8 +37,8 @@ import {
   OPCOES_INDICACAO_INTERVENCAO,
   OPCOES_MOTIVO_REMOCAO,
   OPCOES_ENCAMINHAMENTOS,
-  podeEditarVistoria,
-  StatusVistoria,
+  acoesDaVistoria,
+  ehAdministrador,
 } from '@/domain/entities';
 import { agruparFotosEmPaginas, extrairFotosFormulario } from '@/domain/useCases';
 import { getLabels } from '@/utils/formUtils';
@@ -62,12 +62,15 @@ import './VisualizacaoVistoria.css';
 const VisualizacaoVistoria = () => {
   const router = useIonRouter();
   const { id } = useParams<{ id: string }>();
+  const { search } = useLocation();
+  const veioDaFilaDeHomologacao = new URLSearchParams(search).get('origem') === 'homologacoes';
   const { usuario } = useAuthStore();
-  const { dados, situacao, isLoading, assinar } = useVisualizacaoVistoria(id, {
+  const { dados, situacao, isLoading, assinar, homologar } = useVisualizacaoVistoria(id, {
     cargo: usuario?.cargo,
     matricula: usuario?.matricula,
   });
   const [presentToast] = useIonToast();
+  const [modoAssinatura, setModoAssinatura] = useState<'assinar' | 'homologar'>('assinar');
   const [assinaturaAberta, setAssinaturaAberta] = useState(false);
   const [assinando, setAssinando] = useState(false);
   const [erroAssinatura, setErroAssinatura] = useState<string>();
@@ -85,18 +88,24 @@ const VisualizacaoVistoria = () => {
   };
 
   const handleFechar = () => {
-    router.push('/home', 'root', 'replace');
+    if (veioDaFilaDeHomologacao) router.push('/homologacoes', 'back', 'replace');
+    else router.push('/home', 'root', 'replace');
   };
 
   const status = situacao?.status ?? null;
-  // Até a assinatura, o agente pode corrigir; depois, só por retificação.
-  const podeCorrigir = status !== null && podeEditarVistoria(status);
-  const podeAssinar = status === StatusVistoria.ENVIADA;
+  // Sem dono informado: vistoria da fila do aparelho, que é sempre de quem está logado.
+  const ehDono = !situacao?.donoId || situacao.donoId === usuario?.id;
+  // Até a assinatura, o dono pode corrigir; depois, só por retificação.
+  const { podeCorrigir, podeAssinar, podeHomologar } = acoesDaVistoria(status, {
+    ehDono,
+    ehAdministrador: ehAdministrador(usuario),
+  });
   const handleCorrigir = () => {
     router.push(`/formulario-vistoria/${id}`, 'forward', 'push');
   };
 
-  const abrirAssinatura = () => {
+  const abrirAssinatura = (modo: 'assinar' | 'homologar') => {
+    setModoAssinatura(modo);
     setErroAssinatura(undefined);
     setAssinaturaAberta(true);
   };
@@ -107,9 +116,15 @@ const VisualizacaoVistoria = () => {
     setAssinando(true);
     setErroAssinatura(undefined);
     try {
-      await assinar(senha);
+      if (modoAssinatura === 'homologar') await homologar(senha);
+      else await assinar(senha);
       setAssinaturaAberta(false);
-      presentToast({ message: 'Vistoria assinada e lacrada.', color: 'success', duration: 3000, position: 'top' });
+      presentToast({
+        message: modoAssinatura === 'homologar' ? 'Vistoria homologada.' : 'Vistoria assinada e lacrada.',
+        color: 'success',
+        duration: 3000,
+        position: 'top',
+      });
     } catch (e) {
       setErroAssinatura(mensagemErroAssinatura(e));
     } finally {
@@ -182,7 +197,7 @@ const VisualizacaoVistoria = () => {
           </button>
         </div>
 
-        <SituacaoBanner situacao={situacao} />
+        <SituacaoBanner situacao={situacao} ehDono={ehDono} podeHomologar={podeHomologar} />
 
         {/* Rolagem lateral quando a lupa deixa a folha maior que a tela */}
         <div className="pdf-viewport" ref={lupa.viewportRef}>
@@ -368,8 +383,13 @@ const VisualizacaoVistoria = () => {
 
         <div className="visualizacao-footer">
           {podeAssinar && (
-            <button className="btn-assinar" onClick={abrirAssinatura}>
+            <button className="btn-assinar" onClick={() => abrirAssinatura('assinar')}>
               Assinar
+            </button>
+          )}
+          {podeHomologar && (
+            <button className="btn-assinar" onClick={() => abrirAssinatura('homologar')}>
+              Homologar
             </button>
           )}
           {podeCorrigir && (
@@ -395,6 +415,8 @@ const VisualizacaoVistoria = () => {
           grauRisco={dados.grauRisco.grauRisco}
           isLoading={assinando}
           erro={erroAssinatura}
+          modo={modoAssinatura}
+          autorNome={situacao?.autorNome}
           onConfirmar={handleAssinar}
           onCancelar={fecharAssinatura}
         />

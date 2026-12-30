@@ -31,4 +31,7 @@ export interface SituacaoVistoria {
   protocolo: string;
   /** `null` enquanto não foi assinada. */
   autenticidade: Autenticidade | null;
+  /** Quem fez a vistoria. Ausente na fila do aparelho, que é sempre do agente logado. */
+  donoId?: string;
+  autorNome?: string;
 }

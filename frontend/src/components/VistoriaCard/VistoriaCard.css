@@ -32,6 +32,13 @@
   font-weight: 500;
 }
 
+.vistoria-card__autor {
+  margin: 0.2rem 0 0;
+  font-size: clamp(0.85rem, 2.5vw, 0.95rem);
+  color: var(--app-gray-700);
+  font-weight: 700;
+}
+
 .vistoria-card__footer {
   display: flex;
   align-items: center;

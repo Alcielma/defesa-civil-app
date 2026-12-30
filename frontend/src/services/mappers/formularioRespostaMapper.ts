@@ -4,6 +4,7 @@ import {
   FormularioVistoria,
   FORMULARIO_INICIAL_VAZIO,
   PapelAssinatura,
+  SituacaoVistoria,
   StatusVistoria,
   Vistoria,
 } from '@/domain/entities';
@@ -12,6 +13,8 @@ import { env, ehFotoLocal } from '@/data';
 export type FormularioBackendShape = {
   id?: number | string;
   user_id?: number | string | null;
+  /** Autor, quando o servidor inclui (lista e documento do administrador). */
+  user?: { id?: number | string; name?: string } | null;
   /** Número oficial gerado pelo servidor (ex: `2026/00042`). */
   protocolo?: string | null;
   /** `rascunho` (sem assinatura), `assinado` ou `homologado`. */
@@ -234,7 +237,20 @@ export const mapearFormularioParaVistoria = (
     status: opcoes.status ?? statusDoBackend(f),
     dataCriacao: data,
     agenteResponsavelId: f.user_id != null ? String(f.user_id) : undefined,
+    agenteResponsavelNome: textoDe(f.user?.name) || undefined,
     chaveEnvio: textoDe(f.chave_envio) || undefined,
+  };
+};
+
+/** Situação de uma vistoria do servidor para a tela do documento (status, lacre e autor). */
+export const mapearSituacao = (raw: unknown): SituacaoVistoria => {
+  const f = (raw && typeof raw === 'object' ? raw : {}) as FormularioBackendShape;
+  return {
+    status: statusDoBackend(f),
+    protocolo: textoDe(f.protocolo),
+    autenticidade: mapearAutenticidade(f),
+    donoId: f.user_id != null ? String(f.user_id) : undefined,
+    autorNome: textoDe(f.user?.name) || undefined,
   };
 };
 

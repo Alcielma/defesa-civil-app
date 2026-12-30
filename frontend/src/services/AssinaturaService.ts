@@ -1,7 +1,8 @@
-import { PapelAssinatura, SituacaoVistoria } from '@/domain/entities';
+import { PapelAssinatura, SituacaoVistoria, Vistoria } from '@/domain/entities';
 import { ApiError, apiClient, isApiError, obterLocalizacaoAtual } from '@/data';
 import { networkAdapter } from '@/sync';
-import { mapearAutenticidade, statusDoBackend } from './mappers/formularioRespostaMapper';
+import { mapearFormularioParaVistoria, mapearSituacao } from './mappers/formularioRespostaMapper';
+import { extrairData } from './mappers/respostaApi';
 import { salvarFormularioNoCache } from './formularioCache';
 
 export interface DadosAssinante {
@@ -55,16 +56,39 @@ export class AssinaturaService {
     }
     // A tela e a Home passam a mostrar a vistoria assinada também sem internet.
     await salvarFormularioNoCache(vistoriaId, formulario);
-    const protocolo = formulario.protocolo;
-    return {
-      status: statusDoBackend(formulario),
-      protocolo: typeof protocolo === 'string' ? protocolo : '',
-      autenticidade: mapearAutenticidade(formulario),
-    };
+    return mapearSituacao(formulario);
+  }
+
+  /**
+   * Fila do administrador: vistorias de outros agentes já assinadas,
+   * aguardando homologação. Só com internet (a homologação também é).
+   */
+  async listarPendentesDeHomologacao(): Promise<Vistoria[]> {
+    if (!networkAdapter.isOnline()) throw { message: SEM_CONEXAO_FILA, status: 0 } as ApiError;
+    const lista = extrairData(await apiClient.get<unknown>('/homologacoes/pendentes', { timeoutMs: 10_000 }));
+    if (!Array.isArray(lista)) return [];
+    const vistorias: Vistoria[] = [];
+    for (const formulario of lista) {
+      if (!formulario || typeof formulario !== 'object' || formulario.id == null) continue;
+      const id = String(formulario.id);
+      // O documento abre na hora, sem esperar a internet de novo.
+      await salvarFormularioNoCache(id, formulario as Record<string, unknown>);
+      const vistoria = mapearFormularioParaVistoria(formulario, { id });
+      if (vistoria) vistorias.push(vistoria);
+    }
+    return vistorias;
   }
 }
 
 export const assinaturaService = new AssinaturaService();
+
+const SEM_CONEXAO_FILA = 'Sem conexão: conecte-se à internet para ver as vistorias a homologar.';
+
+/** Frase para a fila de homologação que não carregou. */
+export const mensagemErroFilaHomologacao = (erro: unknown): string =>
+  isApiError(erro) && erro.status === 0
+    ? SEM_CONEXAO_FILA
+    : 'Não foi possível carregar as vistorias a homologar. Tente novamente.';
 
 /** Frase para o agente quando a assinatura falha. */
 export const mensagemErroAssinatura = (erro: unknown): string => {

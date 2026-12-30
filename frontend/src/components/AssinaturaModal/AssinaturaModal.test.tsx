@@ -57,3 +57,17 @@ describe('AssinaturaModal', () => {
     expect(screen.getByText('Senha incorreta. Não foi possível confirmar a assinatura.')).toBeInTheDocument();
   });
 });
+
+describe('AssinaturaModal — homologação', () => {
+  it('mostra quem fez a vistoria e confirma como homologação', () => {
+    const { onConfirmar } = abrir({ modo: 'homologar', autorNome: 'Paulo Agente' });
+
+    expect(screen.getByRole('heading')).toHaveTextContent('Homologar vistoria 2026/00042');
+    expect(screen.getByText('Paulo Agente')).toBeInTheDocument();
+    expect(screen.getByText(/Não pode ser desfeita/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Sua senha'), { target: { value: 'senhaadmin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar homologação' }));
+    expect(onConfirmar).toHaveBeenCalledWith('senhaadmin');
+  });
+});
