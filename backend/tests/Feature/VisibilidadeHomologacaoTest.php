@@ -125,7 +125,8 @@ class VisibilidadeHomologacaoTest extends TestCase
 
         $this->homologar($this->admin, $assinada)
             ->assertCreated()
-            ->assertJsonPath('autenticidade.status', Formulario::STATUS_HOMOLOGADO);
+            ->assertJsonPath('autenticidade.status', Formulario::STATUS_HOMOLOGADO)
+            ->assertJsonPath('formulario.user.name', 'Paulo Autor');
 
         $this->assertSame([], $this->idsDaLista('/api/homologacoes/pendentes'));
     }

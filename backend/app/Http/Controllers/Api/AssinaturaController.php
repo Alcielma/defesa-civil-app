@@ -158,7 +158,8 @@ class AssinaturaController extends Controller
 
                 return [
                     'assinatura' => $assinatura,
-                    'formulario' => $locked->fresh(['assinaturas']),
+                    // Com o autor: o app do administrador mostra de quem é a vistoria homologada.
+                    'formulario' => $locked->fresh(['assinaturas', 'user:id,name']),
                 ];
             });
         } catch (UniqueConstraintViolationException) {
